@@ -307,18 +307,19 @@ const handleMqttMessage = async (topic, message, meshPacketCache, NODE_INFO_UPDA
 
             const existingNode = await meshDB.client.node.findFirst({ where: { hexId: publicKey } });
 
-            await meshDB.client.node.upsert({
-              where: { hexId: publicKey },
-              update: { longName: nodeName },
-              create: {
-                hexId: publicKey,
-                longName: nodeName,
-                platform: 'meshcore',
-              },
-            });
-
-            if (!existingNode && discordClient) {
-              await announceNewMeshcoreNode(discordClient, publicKey, nodeName, hopCount, timestamp);
+            if (!existingNode) {
+              await meshDB.client.node.create({
+                data: { hexId: publicKey, longName: nodeName, platform: 'meshcore' },
+              });
+              if (discordClient) {
+                await announceNewMeshcoreNode(discordClient, publicKey, nodeName, hopCount, timestamp);
+              }
+            } else if (existingNode.longName !== nodeName) {
+              logger.info(`[meshcore] node ${publicKey.slice(0, 8)} name changed: "${existingNode.longName}" → "${nodeName}"`);
+              await meshDB.client.node.update({
+                where: { hexId: publicKey },
+                data: { longName: nodeName },
+              });
             }
           }
         } else if (topic.endsWith('/status') && payload.origin_id) {
