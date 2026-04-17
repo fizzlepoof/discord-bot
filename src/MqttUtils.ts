@@ -260,6 +260,7 @@ const handleMqttMessage = async (topic, message, meshPacketCache, NODE_INFO_UPDA
           const pathLenByte = rawBytes[offset++];
           const hashSize = Math.min((pathLenByte >> 6) + 1, 3);
           const hopCount = pathLenByte & 0x3F;
+
           const pathHashes: string[] = [];
           for (let i = 0; i < hopCount; i++) {
             pathHashes.push(rawBytes.slice(offset + i * hashSize, offset + (i + 1) * hashSize).toString('hex'));

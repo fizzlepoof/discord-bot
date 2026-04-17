@@ -167,15 +167,21 @@ const processMeshcoreMessage = async (packetGroup: PacketGroup, client: Client, 
 
   const observerLines = uniqueObservers.map(se => {
     const shortId = se.gatewayId.slice(0, 4).toLowerCase();
-    const pathStr = se.pathHashes && se.pathHashes.length > 0
-      ? ` \`${se.pathHashes.join('→')}\``
-      : '';
-    return `[${shortId}](https://analyzer.nashme.sh/#/nodes/${se.gatewayId}) (${se.packet.rxSnr} / ${se.packet.rxRssi} dBm)${pathStr}`;
+    return `[${shortId}](https://analyzer.nashme.sh/#/nodes/${se.gatewayId}) (${se.packet.rxSnr} / ${se.packet.rxRssi} dBm)`;
   });
 
   const observerFields = observerLines.length > 0 ? [{
     name: 'Observers',
     value: observerLines.join('\n'),
+    inline: false,
+  }] : [];
+
+  const longestPath = packetGroup.serviceEnvelopes
+    .map(se => se.pathHashes ?? [])
+    .reduce((best, p) => p.length > best.length ? p : best, []);
+  const pathField = longestPath.length > 0 ? [{
+    name: 'Path',
+    value: `\`${longestPath.join(' → ')}\``,
     inline: false,
   }] : [];
 
@@ -194,6 +200,7 @@ const processMeshcoreMessage = async (packetGroup: PacketGroup, client: Client, 
       ...(ownerField ? [ownerField] : []),
       { name: 'Packet', value: `[${envelope.contentHash.slice(0, 8)}](https://analyzer.nashme.sh/#/packets/${envelope.contentHash})`, inline: true },
       { name: 'Observer Count', value: `${uniqueObservers.length}`, inline: true },
+      ...pathField,
       ...observerFields,
     )
     .setTimestamp(new Date(packet.rxTime * 1000))
@@ -210,5 +217,6 @@ const processMeshcoreMessage = async (packetGroup: PacketGroup, client: Client, 
     discordMessageIdCache.set(packet.id.toString(), discordMessage.id);
   }
 };
+
 
 export { processTextMessage };
