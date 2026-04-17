@@ -186,7 +186,7 @@ const processMeshcoreMessage = async (packetGroup: PacketGroup, client: Client, 
   const resolvedPath = await resolvePathHashes(longestPath);
   const pathField = resolvedPath.length > 0 ? [{
     name: 'Path',
-    value: `\`${resolvedPath.join(' → ')}\``,
+    value: resolvedPath.map(h => `\`${h}\``).join(' → '),
     inline: false,
   }] : [];
 
@@ -223,6 +223,18 @@ const processMeshcoreMessage = async (packetGroup: PacketGroup, client: Client, 
   }
 };
 
+
+const resolvePathHashes = async (hashes: string[]): Promise<string[]> => {
+  return Promise.all(hashes.map(async (hash) => {
+    const matches = await meshDB.client.node.findMany({
+      where: { hexId: { startsWith: hash }, platform: 'meshcore' },
+    });
+    if (matches.length === 1 && matches[0].longName) {
+      return matches[0].longName;
+    }
+    return hash;
+  }));
+};
 
 const announceNewMeshcoreNode = async (
   client: Client,
