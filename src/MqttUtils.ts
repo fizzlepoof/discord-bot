@@ -8,8 +8,10 @@ import { Message } from "protobufjs";
 import meshDB from "MeshDB";
 import config from "Config";
 import crypto from "crypto";
+import { Client } from "discord.js";
+import { announceNewMeshcoreNode } from "./MessageUtils";
 
-const handleMqttMessage = async (topic, message, meshPacketCache, NODE_INFO_UPDATES) => {
+const handleMqttMessage = async (topic, message, meshPacketCache, NODE_INFO_UPDATES, discordClient?: Client) => {
   try {
     const platform: MeshPlatform = topic.startsWith("meshcore") ? 'meshcore' : 'meshtastic';
 
@@ -303,6 +305,8 @@ const handleMqttMessage = async (topic, message, meshPacketCache, NODE_INFO_UPDA
 
             logger.info(`[meshcore] advert public_key=${publicKey} name=${nodeName} lat=${latitude} lon=${longitude} ts=${timestamp} hops=${hopCount} path=${pathHashes.join('→')} observer=${payload.origin_id?.toLowerCase()}`);
 
+            const existingNode = await meshDB.client.node.findFirst({ where: { hexId: publicKey } });
+
             await meshDB.client.node.upsert({
               where: { hexId: publicKey },
               update: { longName: nodeName },
@@ -312,6 +316,10 @@ const handleMqttMessage = async (topic, message, meshPacketCache, NODE_INFO_UPDA
                 platform: 'meshcore',
               },
             });
+
+            if (!existingNode && discordClient) {
+              await announceNewMeshcoreNode(discordClient, publicKey, nodeName, hopCount, timestamp);
+            }
           }
         } else if (topic.endsWith('/status') && payload.origin_id) {
           const originId = payload.origin_id.toLowerCase();

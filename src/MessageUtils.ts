@@ -219,4 +219,38 @@ const processMeshcoreMessage = async (packetGroup: PacketGroup, client: Client, 
 };
 
 
-export { processTextMessage };
+const announceNewMeshcoreNode = async (
+  client: Client,
+  publicKey: string,
+  nodeName: string | null,
+  hopCount: number,
+  timestamp: number,
+) => {
+  const displayName = nodeName ?? publicKey.slice(0, 8);
+  const embed = new EmbedBuilder()
+    .setTitle('New Node Seen')
+    .setDescription(`**${displayName}** has appeared on the mesh for the first time.`)
+    .addFields(
+      { name: 'Public Key', value: `\`${publicKey.slice(0, 16)}…\``, inline: true },
+      ...(hopCount > 0 ? [{ name: 'Hops', value: `${hopCount}`, inline: true }] : []),
+    )
+    .setTimestamp(new Date(timestamp * 1000))
+    .setColor(0x00b0f4);
+
+  for (const guildConfig of config.getGuilds()) {
+    const channelId = config.getDiscordChannelForMeshChannel(guildConfig.guildId, 'public');
+    if (!channelId) continue;
+    const guild = client.guilds.cache.get(guildConfig.guildId);
+    if (!guild) continue;
+    const channel = fetchDiscordChannel(guild, channelId);
+    if (!channel) continue;
+    try {
+      await (channel as any).send({ embeds: [embed] });
+      logger.info(`[meshcore] announced new node ${displayName} to guild ${guildConfig.guildId}`);
+    } catch (e) {
+      logger.error(`[meshcore] failed to announce new node: ${e}`);
+    }
+  }
+};
+
+export { processTextMessage, announceNewMeshcoreNode };
