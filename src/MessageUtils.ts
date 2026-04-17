@@ -167,7 +167,10 @@ const processMeshcoreMessage = async (packetGroup: PacketGroup, client: Client, 
 
   const observerLines = uniqueObservers.map(se => {
     const shortId = se.gatewayId.slice(0, 4).toLowerCase();
-    return `[${shortId}](https://analyzer.nashme.sh/#/nodes/${se.gatewayId}) (${se.packet.rxSnr} / ${se.packet.rxRssi} dBm)`;
+    const pathStr = se.pathHashes && se.pathHashes.length > 0
+      ? ` \`${se.pathHashes.join('→')}\``
+      : '';
+    return `[${shortId}](https://analyzer.nashme.sh/#/nodes/${se.gatewayId}) (${se.packet.rxSnr} / ${se.packet.rxRssi} dBm)${pathStr}`;
   });
 
   const observerFields = observerLines.length > 0 ? [{
