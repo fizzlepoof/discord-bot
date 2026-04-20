@@ -39,6 +39,7 @@ export interface ServiceEnvelope {
   mqttServer: string;
   platform: MeshPlatform;
   contentHash?: string;
+  pathHashes?: string[];
 }
 
 /**

@@ -330,7 +330,7 @@ client.once("ready", () => {
   });
 
   mqttClient.on("message", async (topic, message) => {
-    await handleMqttMessage(topic, message, meshPacketCache, NODE_INFO_UPDATES);
+    await handleMqttMessage(topic, message, meshPacketCache, NODE_INFO_UPDATES, client);
   });
 });
 

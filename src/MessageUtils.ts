@@ -59,6 +59,13 @@ const processMeshtasticMessage = async (packetGroup: PacketGroup, client: Client
 
   const nodeId = nodeId2hex(packet.from);
 
+  const gatewayId = packetGroup.serviceEnvelopes[0].gatewayId;
+  const bannedGateways: string[] = config.content?.meshtastic?.bannedGateways ?? [];
+  if (bannedGateways.includes(gatewayId)) {
+    logger.info(`Gateway ${gatewayId} is banned. Ignoring message.`);
+    return;
+  }
+
   // Check if the node is banned
   const isBannedNode = await meshRedis.isBannedNode(nodeId);
   if (isBannedNode) {
@@ -180,6 +187,16 @@ const processMeshcoreMessage = async (packetGroup: PacketGroup, client: Client, 
     inline: false,
   }] : [];
 
+  const longestPath = packetGroup.serviceEnvelopes
+    .map(se => se.pathHashes ?? [])
+    .reduce((best, p) => p.length > best.length ? p : best, []);
+  const resolvedPath = await resolvePathHashes(longestPath);
+  const pathField = resolvedPath.length > 0 ? [{
+    name: 'Path',
+    value: resolvedPath.map(h => `\`${h}\``).join(' → '),
+    inline: false,
+  }] : [];
+
   const authorOptions: { name: string; url: string; iconURL?: string } = {
     name: sender,
     url: `https://analyzer.nashme.sh/#/nodes/${envelope.gatewayId}`,
@@ -195,6 +212,7 @@ const processMeshcoreMessage = async (packetGroup: PacketGroup, client: Client, 
       ...(ownerField ? [ownerField] : []),
       { name: 'Packet', value: `[${envelope.contentHash.slice(0, 8)}](https://analyzer.nashme.sh/#/packets/${envelope.contentHash})`, inline: true },
       { name: 'Observer Count', value: `${uniqueObservers.length}`, inline: true },
+      ...pathField,
       ...observerFields,
     )
     .setTimestamp(new Date(packet.rxTime * 1000))
@@ -212,4 +230,51 @@ const processMeshcoreMessage = async (packetGroup: PacketGroup, client: Client, 
   }
 };
 
-export { processTextMessage };
+
+const resolvePathHashes = async (hashes: string[]): Promise<string[]> => {
+  return Promise.all(hashes.map(async (hash) => {
+    const matches = await meshDB.client.node.findMany({
+      where: { hexId: { startsWith: hash }, platform: 'meshcore' },
+    });
+    if (matches.length === 1 && matches[0].longName) {
+      return matches[0].longName;
+    }
+    return hash;
+  }));
+};
+
+const announceNewMeshcoreNode = async (
+  client: Client,
+  publicKey: string,
+  nodeName: string | null,
+  hopCount: number,
+  timestamp: number,
+) => {
+  const displayName = nodeName ?? publicKey.slice(0, 8);
+  const embed = new EmbedBuilder()
+    .setTitle('New Node Seen')
+    .setDescription(`**${displayName}** has appeared on the mesh for the first time.`)
+    .addFields(
+      { name: 'Public Key', value: `\`${publicKey.slice(0, 16)}…\``, inline: true },
+      ...(hopCount > 0 ? [{ name: 'Hops', value: `${hopCount}`, inline: true }] : []),
+    )
+    .setTimestamp(new Date(timestamp * 1000))
+    .setColor(0x00b0f4);
+
+  for (const guildConfig of config.getGuilds()) {
+    const channelId = config.getDiscordChannelForMeshChannel(guildConfig.guildId, 'public');
+    if (!channelId) continue;
+    const guild = client.guilds.cache.get(guildConfig.guildId);
+    if (!guild) continue;
+    const channel = fetchDiscordChannel(guild, channelId);
+    if (!channel) continue;
+    try {
+      await (channel as any).send({ embeds: [embed] });
+      logger.info(`[meshcore] announced new node ${displayName} to guild ${guildConfig.guildId}`);
+    } catch (e) {
+      logger.error(`[meshcore] failed to announce new node: ${e}`);
+    }
+  }
+};
+
+export { processTextMessage, announceNewMeshcoreNode };

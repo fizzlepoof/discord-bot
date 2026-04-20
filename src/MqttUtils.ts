@@ -8,8 +8,10 @@ import { Message } from "protobufjs";
 import meshDB from "MeshDB";
 import config from "Config";
 import crypto from "crypto";
+import { Client } from "discord.js";
+import { announceNewMeshcoreNode } from "./MessageUtils";
 
-const handleMqttMessage = async (topic, message, meshPacketCache, NODE_INFO_UPDATES) => {
+const handleMqttMessage = async (topic, message, meshPacketCache, NODE_INFO_UPDATES, discordClient?: Client) => {
   try {
     const platform: MeshPlatform = topic.startsWith("meshcore") ? 'meshcore' : 'meshtastic';
 
@@ -135,11 +137,13 @@ const handleMqttMessage = async (topic, message, meshPacketCache, NODE_INFO_UPDA
           const hashSize = Math.min((pathLenByte >> 6) + 1, 3);
           const hopCount = pathLenByte & 0x3F;
 
-          // First path entry is the sender's truncated hash (if path is non-empty)
+          // Extract all path hashes (each hashSize bytes); first entry is the sender's truncated hash
           const pathStart = offset;
-          const senderHashHex = hopCount > 0
-            ? rawBytes.slice(pathStart, pathStart + hashSize).toString('hex')
-            : null;
+          const pathHashes: string[] = [];
+          for (let i = 0; i < hopCount; i++) {
+            pathHashes.push(rawBytes.slice(pathStart + i * hashSize, pathStart + (i + 1) * hashSize).toString('hex'));
+          }
+          const senderHashHex = pathHashes[0] ?? null;
 
           offset += hopCount * hashSize;
 
@@ -232,6 +236,7 @@ const handleMqttMessage = async (topic, message, meshPacketCache, NODE_INFO_UPDA
               mqttServer: config.content.mqtt.host,
               platform: 'meshcore',
               contentHash: contentHash.toLowerCase(),
+              pathHashes,
             };
 
             meshPacketCache.add(envelope, topic, config.content.mqtt.host);
@@ -253,10 +258,15 @@ const handleMqttMessage = async (topic, message, meshPacketCache, NODE_INFO_UPDA
             offset += 4;
           }
 
-          // Skip path
+          // Extract path hashes
           const pathLenByte = rawBytes[offset++];
           const hashSize = Math.min((pathLenByte >> 6) + 1, 3);
           const hopCount = pathLenByte & 0x3F;
+
+          const pathHashes: string[] = [];
+          for (let i = 0; i < hopCount; i++) {
+            pathHashes.push(rawBytes.slice(offset + i * hashSize, offset + (i + 1) * hashSize).toString('hex'));
+          }
           offset += hopCount * hashSize;
 
           // Advert payload: [public_key: 32][timestamp: 4][signature: 64][appdata: rest]
@@ -293,17 +303,24 @@ const handleMqttMessage = async (topic, message, meshPacketCache, NODE_INFO_UPDA
               }
             }
 
-            logger.info(`[meshcore] advert public_key=${publicKey} name=${nodeName} lat=${latitude} lon=${longitude} ts=${timestamp} hops=${hopCount} observer=${payload.origin_id?.toLowerCase()}`);
+            logger.info(`[meshcore] advert public_key=${publicKey} name=${nodeName} lat=${latitude} lon=${longitude} ts=${timestamp} hops=${hopCount} path=${pathHashes.join('→')} observer=${payload.origin_id?.toLowerCase()}`);
 
-            await meshDB.client.node.upsert({
-              where: { hexId: publicKey },
-              update: { longName: nodeName },
-              create: {
-                hexId: publicKey,
-                longName: nodeName,
-                platform: 'meshcore',
-              },
-            });
+            const existingNode = await meshDB.client.node.findFirst({ where: { hexId: publicKey } });
+
+            if (!existingNode) {
+              await meshDB.client.node.create({
+                data: { hexId: publicKey, longName: nodeName, platform: 'meshcore' },
+              });
+              if (discordClient) {
+                await announceNewMeshcoreNode(discordClient, publicKey, nodeName, hopCount, timestamp);
+              }
+            } else if (existingNode.longName !== nodeName) {
+              logger.info(`[meshcore] node ${publicKey.slice(0, 8)} name changed: "${existingNode.longName}" → "${nodeName}"`);
+              await meshDB.client.node.update({
+                where: { hexId: publicKey },
+                data: { longName: nodeName },
+              });
+            }
           }
         } else if (topic.endsWith('/status') && payload.origin_id) {
           const originId = payload.origin_id.toLowerCase();
