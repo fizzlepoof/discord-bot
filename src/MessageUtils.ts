@@ -59,6 +59,13 @@ const processMeshtasticMessage = async (packetGroup: PacketGroup, client: Client
 
   const nodeId = nodeId2hex(packet.from);
 
+  const gatewayId = packetGroup.serviceEnvelopes[0].gatewayId;
+  const bannedGateways: string[] = config.content?.meshtastic?.bannedGateways ?? [];
+  if (bannedGateways.includes(gatewayId)) {
+    logger.info(`Gateway ${gatewayId} is banned. Ignoring message.`);
+    return;
+  }
+
   // Check if the node is banned
   const isBannedNode = await meshRedis.isBannedNode(nodeId);
   if (isBannedNode) {
