@@ -7,9 +7,7 @@ const ERROR_LOG = path.join(LOG_DIR, 'error.log');
 fs.mkdirSync(LOG_DIR, { recursive: true });
 
 function loggerDateString() {
-  return process.env.ENVIRONMENT === "production"
-    ? ""
-    : new Date().toISOString() + " ";
+  return new Date().toISOString() + " ";
 }
 
 function appendToErrorLog(line: string) {
