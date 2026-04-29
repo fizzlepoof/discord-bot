@@ -10,7 +10,6 @@ export interface ConfigInterface {
     meshcore: MeshcoreConfigInterface;
     redis: RedisConfigInterface;
     db: DBConfigInterface;
-    version: string;
 }
 
 export interface DBConfigInterface {
@@ -69,7 +68,6 @@ class Config {
             }
 
             // this.validateConfiguration();
-            logger.info(`Version: ${this.content.version}`);
             logger.info(`Environment: ${this.content.environment}`);
         } catch (error: any) {
             logger.error(error)
