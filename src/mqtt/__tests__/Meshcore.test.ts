@@ -162,55 +162,24 @@ describe('Meshcore', () => {
   });
 
   describe('Advert', () => {
-    it('upserts node with name and location from advert', async () => {
-      const pubKey = 'deadbeefcafe0123deadbeefcafe0123deadbeefcafe0123deadbeefcafe0123';
-      mockDecode.mockReturnValue({
-        messageHash: 'ADVERT000',
-        pathLength: 1,
-        path: ['aa11'],
-        payload: {
-          decoded: {
-            publicKey: pubKey,
-            timestamp: 1700000000,
-            signature: 'sig',
-            appData: {
-              flags: 0x90,
-              deviceRole: 0,
-              hasLocation: true,
-              hasName: true,
-              location: { latitude: 36.174465, longitude: -86.76796 },
-              name: 'TestNode',
-            },
-          },
-        },
-      });
+    it('upserts node using origin_id and origin from MQTT payload', async () => {
+      mockFindFirst.mockResolvedValue(null);
 
       await meshcore.handle('meshcore/test', msg(ADVERT));
 
       expect(mockUpsert).toHaveBeenCalledOnce();
       expect(mockUpsert).toHaveBeenCalledWith({
-        where: { hexId: pubKey },
-        update: { longName: 'TestNode' },
-        create: { hexId: pubKey, longName: 'TestNode', platform: 'meshcore' },
+        where: { hexId: 'aa11bb22cc33' },
+        update: { longName: 'TestGateway' },
+        create: { hexId: 'aa11bb22cc33', longName: 'TestGateway', platform: 'meshcore' },
       });
     });
 
-    it('upserts null name when appData has no name', async () => {
-      mockDecode.mockReturnValue({
-        messageHash: 'ADVERT001',
-        pathLength: 0,
-        path: null,
-        payload: {
-          decoded: {
-            publicKey: 'aabbccdd',
-            timestamp: 1700000000,
-            signature: 'sig',
-            appData: { flags: 0, deviceRole: 0, hasLocation: false, hasName: false },
-          },
-        },
-      });
+    it('upserts null name when advert has no origin', async () => {
+      mockFindFirst.mockResolvedValue(null);
+      const noOrigin = { type: 'PACKET', packet_type: '4', raw: 'deadbeef', origin_id: 'aa11bb22cc33' };
 
-      await meshcore.handle('meshcore/test', msg(ADVERT));
+      await meshcore.handle('meshcore/test', msg(noOrigin));
 
       expect(mockUpsert).toHaveBeenCalledWith(expect.objectContaining({
         update: { longName: null },
@@ -218,10 +187,10 @@ describe('Meshcore', () => {
       }));
     });
 
-    it('does not upsert when decode throws', async () => {
-      mockDecode.mockImplementation(() => { throw new Error('bad packet'); });
+    it('does not upsert when origin_id is missing', async () => {
+      const noOriginId = { type: 'PACKET', packet_type: '4', raw: 'deadbeef', origin: 'TestGateway' };
 
-      await meshcore.handle('meshcore/test', msg(ADVERT));
+      await meshcore.handle('meshcore/test', msg(noOriginId));
 
       expect(mockUpsert).not.toHaveBeenCalled();
     });

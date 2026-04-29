@@ -5,6 +5,7 @@ import { Platform } from './Platform';
 import meshDB from 'MeshDB';
 import config from 'Config';
 import logger from '../Logger';
+import { announceNewMeshcoreNode } from '../MessageUtils';
 import { Client } from 'discord.js';
 
 export class Meshcore extends Platform {
@@ -97,33 +98,30 @@ export class Meshcore extends Platform {
   }
 
   private async handleAdvert(payload: any): Promise<void> {
-    let packet;
-    try {
-      packet = MeshCoreDecoder.decode(payload.raw);
-    } catch (e) {
-      logger.error(`[meshcore] failed to decode advert: ${e instanceof Error ? e.stack : e}`);
+    const publicKey = payload.origin_id?.toLowerCase();
+    if (!publicKey) {
+      logger.warn('[meshcore] advert missing origin_id');
       return;
     }
 
-    const advert = packet.payload.decoded as AdvertPayload | null;
-    if (!advert?.publicKey) {
-      logger.warn('[meshcore] advert payload missing or has no publicKey');
-      return;
-    }
+    const nodeName: string | null = payload.origin ?? null;
+    const timestamp = payload.timestamp
+      ? new Date(payload.timestamp).getTime() / 1000
+      : Date.now() / 1000;
 
-    const publicKey = advert.publicKey.toLowerCase();
-    const nodeName = advert.appData.name ?? null;
-    const latitude = advert.appData.location?.latitude ?? null;
-    const longitude = advert.appData.location?.longitude ?? null;
-    const hopCount = packet.pathLength;
+    logger.info(`[meshcore] advert public_key=${publicKey} name=${nodeName}`);
 
-    logger.info(`[meshcore] advert public_key=${publicKey} name=${nodeName} lat=${latitude} lon=${longitude} ts=${advert.timestamp} hops=${hopCount} observer=${payload.origin_id?.toLowerCase()}`);
+    const existingNode = await meshDB.client.node.findFirst({ where: { hexId: publicKey } });
 
     await meshDB.client.node.upsert({
       where: { hexId: publicKey },
       update: { longName: nodeName },
       create: { hexId: publicKey, longName: nodeName, platform: 'meshcore' },
     });
+
+    if (!existingNode && this.discordClient) {
+      await announceNewMeshcoreNode(this.discordClient, publicKey, nodeName, 0, timestamp);
+    }
   }
 
   private async handleStatus(payload: any): Promise<void> {
