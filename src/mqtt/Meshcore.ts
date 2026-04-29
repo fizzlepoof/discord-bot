@@ -106,8 +106,8 @@ export class Meshcore extends Platform {
     }
 
     const advert = packet.payload.decoded as AdvertPayload | null;
-    if (!advert) {
-      logger.warn('[meshcore] advert payload missing');
+    if (!advert?.publicKey) {
+      logger.warn('[meshcore] advert payload missing or has no publicKey');
       return;
     }
 
