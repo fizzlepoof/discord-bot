@@ -55,7 +55,7 @@ function msg() {
   return Buffer.from(JSON.stringify(ADVERT_PAYLOAD));
 }
 
-describe('Meshcore advert — real packet integration', () => {
+describe('Meshcore advert', () => {
   let meshcore: Meshcore;
 
   beforeEach(() => {
