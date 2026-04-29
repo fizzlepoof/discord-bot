@@ -263,7 +263,7 @@ client.once("ready", () => {
         return;
       }
 
-      logger.error(`${interaction.user.displayName}: ${error}`);
+      logger.error(`${interaction.user.displayName}: ${error instanceof Error ? error.stack : error}`);
 
       await interaction.reply({
         content: 'Something went wrong with this command',
@@ -306,7 +306,7 @@ client.once("ready", () => {
   }, 5000);
 
   mqttClient.on("error", (err) => {
-    logger.error(`MQTT Client Error: ${err}`);
+    logger.error(`MQTT Client Error: ${err instanceof Error ? err.stack : err}`);
   });
 
   mqttClient.on("connect", () => {
@@ -314,7 +314,7 @@ client.once("ready", () => {
     // Subscribe to the topic where your packets are published.
     mqttClient.subscribe("msh/US/#", (err) => {
       if (err) {
-        logger.error(`Error subscribing to MQTT topic: ${err}`);
+        logger.error(`Error subscribing to MQTT topic: ${err instanceof Error ? err.stack : err}`);
       } else {
         logger.info("Subscribed to MQTT topic msh/US/#");
       }
@@ -322,7 +322,7 @@ client.once("ready", () => {
 
     mqttClient.subscribe("meshcore/#", (err) => {
       if (err) {
-        logger.error(`Error subscribing to MQTT topic: ${err}`);
+        logger.error(`Error subscribing to MQTT topic: ${err instanceof Error ? err.stack : err}`);
       } else {
         logger.info("Subscribed to MQTT topic meshcore/#");
       }

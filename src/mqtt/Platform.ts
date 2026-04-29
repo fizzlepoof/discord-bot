@@ -34,7 +34,7 @@ export abstract class Platform {
         await new Meshcore(meshPacketCache, discordClient).handle(topic, message);
       }
     } catch (err) {
-      logger.error('Error: ' + String(err));
+      logger.error(err);
     }
   }
 }

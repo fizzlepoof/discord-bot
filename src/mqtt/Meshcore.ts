@@ -101,7 +101,7 @@ export class Meshcore extends Platform {
     try {
       packet = MeshCoreDecoder.decode(payload.raw);
     } catch (e) {
-      logger.error(`[meshcore] failed to decode advert: ${e}`);
+      logger.error(`[meshcore] failed to decode advert: ${e instanceof Error ? e.stack : e}`);
       return;
     }
 

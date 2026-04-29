@@ -53,10 +53,10 @@ class MeshRedis {
               });
             }
           });
-          logger.error(`redis key: baymesh:nodeinfo:${node} ${err}`);
+          logger.error(`redis key: baymesh:nodeinfo:${node} ${err instanceof Error ? err.stack : err}`);
         });
     } catch (err) {
-      logger.error(err.message);
+      logger.error(err);
       // Sentry.captureException(err);
     }
   }
@@ -88,7 +88,7 @@ class MeshRedis {
       // console.log("Feep", nodeInfos);
       return formattedNodeInfos;
     } catch (err) {
-      logger.error(err.message);
+      logger.error(err);
     }
     return {};
   }
@@ -110,7 +110,7 @@ class MeshRedis {
       await this.redisClient.set(`baymesh:nodelink:${hexNodeId}`, discordId);
       return `Node ${hexNodeId} linked`;
     } catch (err) {
-      logger.error(err.message);
+      logger.error(err);
       return "Error";
     }
   }
@@ -130,7 +130,7 @@ class MeshRedis {
       await this.redisClient.del(`baymesh:nodelink:${hexNodeId}`);
       return `Node ${hexNodeId} unlinked`;
     } catch (err) {
-      logger.error(err.message);
+      logger.error(err);
       return "Error";
     }
   }
@@ -150,7 +150,7 @@ class MeshRedis {
       await this.redisClient.set(`baymesh:tracker:${hexNodeId}`, "1");
       return `Node ${hexNodeId} added as a tracker node`;
     } catch (err) {
-      logger.error(err.message);
+      logger.error(err);
       return "Error";
     }
   }
@@ -170,7 +170,7 @@ class MeshRedis {
       await this.redisClient.del(`baymesh:tracker:${hexNodeId}`);
       return `Node ${hexNodeId} removed as a tracker node`;
     } catch (err) {
-      logger.error(err.message);
+      logger.error(err);
       return "Error";
     }
   }
@@ -188,7 +188,7 @@ class MeshRedis {
       }
       return false;
     } catch (err) {
-      logger.error(err.message);
+      logger.error(err);
       return false;
     }
   }
@@ -208,7 +208,7 @@ class MeshRedis {
       await this.redisClient.set(`baymesh:balloon:${hexNodeId}`, "1");
       return `Node ${hexNodeId} added as a balloon node`;
     } catch (err) {
-      logger.error(err.message);
+      logger.error(err);
       return "Error";
     }
   }
@@ -228,7 +228,7 @@ class MeshRedis {
       await this.redisClient.del(`baymesh:balloon:${hexNodeId}`);
       return `Node ${hexNodeId} removed as a balloon node`;
     } catch (err) {
-      logger.error(err.message);
+      logger.error(err);
       return "Error";
     }
   }
@@ -246,7 +246,7 @@ class MeshRedis {
       }
       return false;
     } catch (err) {
-      logger.error(err.message);
+      logger.error(err);
       return false;
     }
   }
@@ -264,7 +264,7 @@ class MeshRedis {
         return discordId;
       }
     } catch (err) {
-      logger.error(err.message);
+      logger.error(err);
     }
     return null;
   }
@@ -284,7 +284,7 @@ class MeshRedis {
       await this.redisClient.set(`baymesh:banned:${hexNodeId}`, "1");
       return `Node ${hexNodeId} banned`;
     } catch (err) {
-      logger.error(err.message);
+      logger.error(err);
       return "Error";
     }
   }
@@ -304,7 +304,7 @@ class MeshRedis {
       await this.redisClient.del(`baymesh:banned:${hexNodeId}`);
       return `Node ${hexNodeId} unbanned`;
     } catch (err) {
-      logger.error(err.message);
+      logger.error(err);
       return "Error";
     }
   }
@@ -322,7 +322,7 @@ class MeshRedis {
       }
       return false;
     } catch (err) {
-      logger.error(err.message);
+      logger.error(err);
       return false;
     }
   }
@@ -347,7 +347,7 @@ class MeshRedis {
         }
       );
     } catch (err) {
-      logger.error(err.message);
+      logger.error(err);
       return false;
     }
   }
@@ -368,7 +368,7 @@ class MeshRedis {
 
       return position;
     } catch (err) {
-      logger.error(err.message);
+      logger.error(err);
       return null;
     }
   }

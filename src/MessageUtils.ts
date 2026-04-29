@@ -164,7 +164,7 @@ const processMeshcoreMessage = async (packetGroup: PacketGroup, client: Client, 
       avatarUrl = guildMember.displayAvatarURL();
       ownerField = { name: 'Owner', value: userMention(guildMember.id), inline: false };
     } catch (e) {
-      logger.error(`[meshcore] failed to fetch discord user ${senderNode.discordId}: ${e}`);
+      logger.error(`[meshcore] failed to fetch discord user ${senderNode.discordId}: ${e instanceof Error ? e.stack : e}`);
     }
   }
 
@@ -272,7 +272,7 @@ const announceNewMeshcoreNode = async (
       await (channel as any).send({ embeds: [embed] });
       logger.info(`[meshcore] announced new node ${displayName} to guild ${guildConfig.guildId}`);
     } catch (e) {
-      logger.error(`[meshcore] failed to announce new node: ${e}`);
+      logger.error(`[meshcore] failed to announce new node: ${e instanceof Error ? e.stack : e}`);
     }
   }
 };

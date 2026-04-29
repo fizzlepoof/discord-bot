@@ -286,7 +286,7 @@ export const createDiscordMessage = async (packetGroup: PacketGroup, text: strin
 
     return content;
   } catch (err) {
-    logger.error("Error: " + String(err));
+    logger.error(err);
   }
 };
 
