@@ -10,7 +10,7 @@ import config from "Config";
 import { MeshCoreDecoder } from "@michaelhart/meshcore-decoder";
 import type { GroupTextPayload, AdvertPayload } from "@michaelhart/meshcore-decoder";
 
-const handleMqttMessage = async (topic, message, meshPacketCache, NODE_INFO_UPDATES) => {
+const handleMqttMessage = async (topic, message, meshPacketCache, NODE_INFO_UPDATES, discordClient?: Client) => {
   try {
     const platform: MeshPlatform = topic.startsWith("meshcore") ? 'meshcore' : 'meshtastic';
 
@@ -166,6 +166,7 @@ const handleMqttMessage = async (topic, message, meshPacketCache, NODE_INFO_UPDA
               mqttServer: config.content.mqtt.host,
               platform: 'meshcore',
               contentHash: contentHash.toLowerCase(),
+              pathHashes,
             };
 
             meshPacketCache.add(envelope, topic, config.content.mqtt.host);

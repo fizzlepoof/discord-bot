@@ -37,7 +37,7 @@ const INSTANCE_ID = (() => {
 })();
 logger.init(INSTANCE_ID);
 
-logger.info("Starting Mesh Logger");
+logger.info(`Starting Mesh Logger (v${process.env.APP_VERSION ?? "dev"})`);
 
 const NODE_INFO_UPDATES = true;
 // const NODE_INFO_UPDATES = process.env["NODE_INFO_UPDATES"] === "1";
@@ -330,7 +330,7 @@ client.once("ready", () => {
   });
 
   mqttClient.on("message", async (topic, message) => {
-    await handleMqttMessage(topic, message, meshPacketCache, NODE_INFO_UPDATES);
+    await handleMqttMessage(topic, message, meshPacketCache, NODE_INFO_UPDATES, client);
   });
 });
 

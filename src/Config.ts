@@ -6,6 +6,7 @@ export interface ConfigInterface {
     discord: DiscordConfigInterface;
     availableLinkTypes: string[];
     mqtt: MqttConfigInterface;
+    meshtastic: MeshtasticConfigInterface;
     meshcore: MeshcoreConfigInterface;
     redis: RedisConfigInterface;
     db: DBConfigInterface;
@@ -28,6 +29,10 @@ export interface MqttConfigInterface {
     port: number;
     username: string;
     password: string;
+}
+
+export interface MeshtasticConfigInterface {
+    bannedGateways: string[];
 }
 
 export interface MeshcoreConfigInterface {
