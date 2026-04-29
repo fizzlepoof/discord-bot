@@ -1,5 +1,6 @@
 import {
   Client,
+  EmbedBuilder,
   GatewayIntentBits,
   REST,
   User as DiscordUser,
@@ -126,7 +127,24 @@ const rest = new REST({ version: "10" }).setToken(config.content.discord.token);
   }
 })();
 
-async function broadcastStatus(message: string): Promise<void> {
+function buildStatusEmbed(type: 'online' | 'offline'): EmbedBuilder {
+  const now = new Date();
+  if (type === 'online') {
+    return new EmbedBuilder()
+      .setColor(0x2ecc71)
+      .setTitle('Bot Online')
+      .setDescription(`The bot has started and is ready.\n**Version:** \`${APP_VERSION}\``)
+      .setTimestamp(now);
+  }
+  return new EmbedBuilder()
+    .setColor(0xe74c3c)
+    .setTitle('Bot Offline')
+    .setDescription('The bot is shutting down.')
+    .setTimestamp(now);
+}
+
+async function broadcastStatus(type: 'online' | 'offline'): Promise<void> {
+  const embed = buildStatusEmbed(type);
   const sends: Promise<any>[] = [];
   client.guilds.cache.forEach((guild) => {
     if (!config.hasGuild(guild.id)) return;
@@ -137,7 +155,7 @@ async function broadcastStatus(message: string): Promise<void> {
     const channel = guild.channels.cache.find(
       (ch) => ch.id === channelId && ch.isTextBased()
     ) as TextChannel | undefined;
-    if (channel) sends.push(channel.send(message));
+    if (channel) sends.push(channel.send({ embeds: [embed] }));
   });
   await Promise.allSettled(sends);
 }
@@ -146,7 +164,7 @@ async function shutdown(): Promise<void> {
   logger.info('Shutting down...');
   try {
     await Promise.race([
-      broadcastStatus('Bot is going offline.'),
+      broadcastStatus('offline'),
       new Promise((resolve) => setTimeout(resolve, 5000)),
     ]);
   } catch (e) {
@@ -188,7 +206,7 @@ client.once("ready", async () => {
     return;
   }
 
-  await broadcastStatus(`Bot is online (v${APP_VERSION}).`);
+  await broadcastStatus('online');
 
   // Connect to the MQTT broker.
   const mqttClient = mqtt.connect(config.content.mqtt.host ?? 'mqtt.tnmesh.org', {
