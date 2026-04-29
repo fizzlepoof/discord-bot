@@ -38,5 +38,3 @@ jobs:
         context: .
         push: true
         tags: ${{ steps.meta.outputs.tags }}
-    - name: Trigger Portainer Stack Webhook
-      run: curl -X POST ${{ secrets.PORTAINER_WEBHOOK_URL }}
