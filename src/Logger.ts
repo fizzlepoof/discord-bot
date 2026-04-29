@@ -41,7 +41,15 @@ class Logger {
   }
 
   error(message: any) {
-    this.log("ERROR", message);
+    const levels = ["DEBUG", "INFO", "WARN", "ERROR"];
+    if (levels.indexOf("ERROR") >= levels.indexOf(this.logLevel)) {
+      const prefix = `${loggerDateString()}[${this.instanceId}] [ERROR] `;
+      if (message instanceof Error) {
+        console.error(`${prefix}${message.stack ?? message.message}`);
+      } else {
+        console.error(`${prefix}${message}`);
+      }
+    }
   }
 }
 
