@@ -28,6 +28,7 @@ export interface MqttConfigInterface {
     port: number;
     username: string;
     password: string;
+    loggingEnabled?: boolean;
 }
 
 export interface MeshtasticConfigInterface {
