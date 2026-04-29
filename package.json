@@ -1,6 +1,5 @@
 {
-  "name": "rage-against-the-meshine",
-  "version": "2.0.0",
+  "name": "discord-bot",
   "description": "",
   "main": "index.tsx",
   "type": "module",
