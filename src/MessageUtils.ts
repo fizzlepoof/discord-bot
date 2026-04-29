@@ -210,7 +210,7 @@ const processMeshcoreMessage = async (packetGroup: PacketGroup, client: Client, 
     .setDescription(messageText)
     .addFields(
       ...(ownerField ? [ownerField] : []),
-      { name: 'Packet', value: `[${envelope.contentHash.slice(0, 8)}](https://analyzer.nashme.sh/#/packets/${envelope.contentHash})`, inline: true },
+      { name: 'Packet', value: `[${envelope.contentHash}](https://analyzer.nashme.sh/#/packets/${envelope.contentHash})`, inline: true },
       { name: 'Observer Count', value: `${uniqueObservers.length}`, inline: true },
       ...pathField,
       ...observerFields,
