@@ -7,6 +7,7 @@ import {
   MessageFlags,
   Routes,
   ApplicationCommandOptionType,
+  TextChannel,
 } from "discord.js";
 import { fileURLToPath } from "url";
 import path, { dirname } from "path";
@@ -37,7 +38,8 @@ const INSTANCE_ID = (() => {
 })();
 logger.init(INSTANCE_ID);
 
-logger.info(`Starting Mesh Logger (v${process.env.APP_VERSION ?? "dev"})`);
+const APP_VERSION = process.env.APP_VERSION ?? 'dev';
+logger.info(`Starting Mesh Logger (v${APP_VERSION})`);
 
 const NODE_INFO_UPDATES = true;
 // const NODE_INFO_UPDATES = process.env["NODE_INFO_UPDATES"] === "1";
@@ -124,8 +126,40 @@ const rest = new REST({ version: "10" }).setToken(config.content.discord.token);
   }
 })();
 
+async function broadcastStatus(message: string): Promise<void> {
+  const sends: Promise<any>[] = [];
+  client.guilds.cache.forEach((guild) => {
+    if (!config.hasGuild(guild.id)) return;
+    const guildConfig = config.getGuildConfig(guild.id);
+    const channelId = guildConfig?.homeChannel
+      ?? config.getDiscordChannelForMeshChannel(guild.id, 'default');
+    if (!channelId) return;
+    const channel = guild.channels.cache.find(
+      (ch) => ch.id === channelId && ch.isTextBased()
+    ) as TextChannel | undefined;
+    if (channel) sends.push(channel.send(message));
+  });
+  await Promise.allSettled(sends);
+}
+
+async function shutdown(): Promise<void> {
+  logger.info('Shutting down...');
+  try {
+    await Promise.race([
+      broadcastStatus('Bot is going offline.'),
+      new Promise((resolve) => setTimeout(resolve, 5000)),
+    ]);
+  } catch (e) {
+    logger.error(e);
+  }
+  process.exit(0);
+}
+
+process.on('SIGTERM', shutdown);
+process.on('SIGINT', shutdown);
+
 // When Discord client is ready, start the MQTT connection.
-client.once("ready", () => {
+client.once("ready", async () => {
   const user = client.user;
 
   if (user === null) {
@@ -153,6 +187,8 @@ client.once("ready", () => {
     logger.error("No channels found to join");
     return;
   }
+
+  await broadcastStatus(`Bot is online (v${APP_VERSION}).`);
 
   // Connect to the MQTT broker.
   const mqttClient = mqtt.connect(config.content.mqtt.host ?? 'mqtt.tnmesh.org', {

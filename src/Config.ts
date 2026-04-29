@@ -53,6 +53,7 @@ export interface GuildConfigInterface {
     topics: string[];
     malla: string;
     channels: string[];
+    homeChannel?: string;
 }
 
 class Config {
