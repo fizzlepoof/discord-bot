@@ -25,7 +25,7 @@ import config from "./src/Config";
 import logger from "./src/Logger";
 import { CommandMessageType, CommandType, commands, messageCommands } from "./src/Commands";
 import { processTextMessage } from "./src/MessageUtils";
-import { handleMqttMessage } from "./src/MqttUtils";
+import { Platform } from "./src/mqtt/Platform";
 import LinkCommandMessage from "./src/commands/message/LinkCommandMessage";
 import { DiscordError } from "errors/error";
 import { NodeError } from "errors/NodeError";
@@ -330,7 +330,7 @@ client.once("ready", () => {
   });
 
   mqttClient.on("message", async (topic, message) => {
-    await handleMqttMessage(topic, message, meshPacketCache, NODE_INFO_UPDATES, client);
+    await Platform.route(topic, message, meshPacketCache, NODE_INFO_UPDATES, client);
   });
 });
 
