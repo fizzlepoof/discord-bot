@@ -1,7 +1,24 @@
+import fs from 'fs';
+import path from 'path';
+
+const LOG_DIR = path.join(process.cwd(), 'logs');
+const ERROR_LOG = path.join(LOG_DIR, 'error.log');
+
+fs.mkdirSync(LOG_DIR, { recursive: true });
+
 function loggerDateString() {
   return process.env.ENVIRONMENT === "production"
     ? ""
     : new Date().toISOString() + " ";
+}
+
+function appendToErrorLog(line: string) {
+  const timestamp = new Date().toISOString();
+  try {
+    fs.appendFileSync(ERROR_LOG, `${timestamp} ${line}\n`);
+  } catch {
+    // never let file I/O break the process
+  }
 }
 
 class Logger {
@@ -43,12 +60,12 @@ class Logger {
   error(message: any) {
     const levels = ["DEBUG", "INFO", "WARN", "ERROR"];
     if (levels.indexOf("ERROR") >= levels.indexOf(this.logLevel)) {
-      const prefix = `${loggerDateString()}[${this.instanceId}] [ERROR] `;
-      if (message instanceof Error) {
-        console.error(`${prefix}${message.stack ?? message.message}`);
-      } else {
-        console.error(`${prefix}${message}`);
-      }
+      const prefix = `[${this.instanceId}] [ERROR] `;
+      const text = message instanceof Error
+        ? (message.stack ?? message.message)
+        : String(message);
+      console.error(`${loggerDateString()}${prefix}${text}`);
+      appendToErrorLog(`${prefix}${text}`);
     }
   }
 }
