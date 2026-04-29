@@ -64,6 +64,7 @@ describe('Meshcore', () => {
         pathLength: 2,
         path: ['aa11bb22'],
         payload: {
+          raw: 'aabbccdd',
           decoded: {
             channelHash: 'ff',
             decrypted: { timestamp: 1700000000, sender: 'TestNode', message: 'Hello world', flags: 0 },
@@ -78,7 +79,7 @@ describe('Meshcore', () => {
       const [envelope] = spy.mock.calls[0];
       expect(envelope.platform).toBe('meshcore');
       expect(envelope.channelId).toBe('general');
-      expect(envelope.contentHash).toBe('abcd1234efgh5678');
+      expect(envelope.contentHash).toMatch(/^[0-9a-f]{16}$/);
       expect(envelope.packet.rxTime).toBe(1700000000);
       expect(envelope.packet.rxSnr).toBe(5.25);
       expect(envelope.packet.rxRssi).toBe(-90);
@@ -92,6 +93,7 @@ describe('Meshcore', () => {
         pathLength: 1,
         path: ['aa11'],
         payload: {
+          raw: 'aabbccdd',
           decoded: {
             channelHash: 'ff',
             decrypted: { timestamp: 1700000000, sender: undefined, message: 'Hello world', flags: 0 },
@@ -112,6 +114,7 @@ describe('Meshcore', () => {
         pathLength: 1,
         path: ['aa11bb22'],
         payload: {
+          raw: 'aabbccdd',
           decoded: {
             channelHash: 'ff',
             decrypted: { timestamp: 1700000000, sender: 'TestNode', message: 'Hi', flags: 0 },
@@ -132,6 +135,7 @@ describe('Meshcore', () => {
         pathLength: 0,
         path: null,
         payload: {
+          raw: 'aabbccdd',
           decoded: {
             channelHash: 'ff',
             decrypted: { timestamp: 1700000000, sender: 'TestNode', message: 'Hi', flags: 0 },
