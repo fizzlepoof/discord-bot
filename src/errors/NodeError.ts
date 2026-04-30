@@ -1,4 +1,4 @@
-import { createErrorClass, DiscordError } from "./error";
+import { createErrorClass, DiscordError } from "@/errors/error";
 
 export const NodeErrorTypes = {
     INVALID_NODE_LENGTH: "Node ID must be hex-formatted. ex: `677d3afe`",

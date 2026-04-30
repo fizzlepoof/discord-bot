@@ -1,5 +1,5 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
-import { makeInteraction, makeNode, MESHTASTIC_NODE_ID } from './helpers';
+import { makeInteraction, makeNode, MESHTASTIC_NODE_ID } from '@/commands/__tests__/helpers';
 
 const { mockNodeFindFirst } = vi.hoisted(() => ({
   mockNodeFindFirst: vi.fn(),
@@ -20,7 +20,7 @@ vi.mock('Logger', () => ({
 vi.mock('errors/NodeError', async (importOriginal) => importOriginal());
 
 // Concrete subclass so we can instantiate the abstract Command
-import Command from '../Command';
+import Command from '@/commands/Command';
 class StubCommand extends Command {
   constructor() { super('stub'); }
   async handle() {}

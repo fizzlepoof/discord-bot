@@ -1,8 +1,8 @@
-import { nodeId2hex } from "./NodeUtils";
-import { createDiscordMessage } from "./DiscordMessageUtils";
-import meshRedis from "./MeshRedis";
-import logger from "./Logger";
-import { PacketGroup } from "./MeshPacketCache";
+import { nodeId2hex } from "@/NodeUtils";
+import { createDiscordMessage } from "@/DiscordMessageUtils";
+import meshRedis from "@/MeshRedis";
+import logger from "@/Logger";
+import { PacketGroup } from "@/MeshPacketCache";
 import { Client, Guild, EmbedBuilder, GuildMember, User as DiscordUser, userMention } from "discord.js";
 import config from "Config";
 import { fetchDiscordChannel } from "DiscordUtils";

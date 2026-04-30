@@ -1,5 +1,5 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
-import { makeInteraction, makeNode, MESHTASTIC_NODE_ID, MESHCORE_NODE_ID } from './helpers';
+import { makeInteraction, makeNode, MESHTASTIC_NODE_ID, MESHCORE_NODE_ID } from '@/commands/__tests__/helpers';
 import { NodeError } from 'errors/NodeError';
 
 const { mockNodeFindFirst, mockNodeUpsert, mockNodeUpdate, mockFlagDeleteMany } = vi.hoisted(() => ({
@@ -28,8 +28,8 @@ vi.mock('Logger', () => ({
 vi.mock('NodeUtils', async (importOriginal) => importOriginal());
 vi.mock('errors/NodeError', async (importOriginal) => importOriginal());
 
-import LinkNodeCommand from '../LinkNodeCommand';
-import UnlinkNodeCommand from '../UnlinkNodeCommand';
+import LinkNodeCommand from '@/commands/LinkNodeCommand';
+import UnlinkNodeCommand from '@/commands/UnlinkNodeCommand';
 
 describe('LinkNodeCommand', () => {
   let command: LinkNodeCommand;

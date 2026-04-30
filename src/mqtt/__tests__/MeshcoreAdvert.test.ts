@@ -1,6 +1,6 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
-import { Meshcore } from '../Meshcore';
-import MeshPacketCache from '../../MeshPacketCache';
+import { Meshcore } from '@/mqtt/Meshcore';
+import MeshPacketCache from '@/MeshPacketCache';
 
 // Real packet captured from production on 2026-04-29
 const TOPIC = 'meshcore/BNA/3166FB1657F2D94D6A63CCD7277D69AC95F7B6EBC18F8F9771156E5D9CC0E688/packets';

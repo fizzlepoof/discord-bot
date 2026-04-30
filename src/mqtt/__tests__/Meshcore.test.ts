@@ -1,6 +1,6 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
-import { Meshcore } from '../Meshcore';
-import MeshPacketCache from '../../MeshPacketCache';
+import { Meshcore } from '@/mqtt/Meshcore';
+import MeshPacketCache from '@/MeshPacketCache';
 
 const { mockUpsert, mockFindFirst, mockCreate, mockDecode, mockCreateKeyStore } = vi.hoisted(() => ({
   mockUpsert: vi.fn(),

@@ -1,8 +1,8 @@
 import fs from 'fs';
 import path from 'path';
-import MeshPacketCache, { ServiceEnvelope } from '../MeshPacketCache';
+import MeshPacketCache, { ServiceEnvelope } from '@/MeshPacketCache';
 import config from 'Config';
-import logger from '../Logger';
+import logger from '@/Logger';
 import { Client } from 'discord.js';
 
 const LOG_DIR = path.join(process.cwd(), 'logs');

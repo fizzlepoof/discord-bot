@@ -1,4 +1,4 @@
-import mallaAPI from "./ApiClient";
+import mallaAPI from "@/api/malla/ApiClient";
 
 interface StatsResponse {
   active_nodes_24h: number;

@@ -1,4 +1,4 @@
-import logger from "../Logger";
+import logger from "@/Logger";
 
 export interface ApiOptions {
   headers?: Record<string, string>;

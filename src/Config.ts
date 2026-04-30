@@ -1,5 +1,5 @@
 import * as fsPromises from 'fs/promises';
-import logger from './Logger';
+import logger from '@/Logger';
 
 export interface ConfigInterface {
     environment: string;

@@ -1,6 +1,6 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
-import { Meshtastic } from '../Meshtastic';
-import MeshPacketCache from '../../MeshPacketCache';
+import { Meshtastic } from '@/mqtt/Meshtastic';
+import MeshPacketCache from '@/MeshPacketCache';
 
 const {
   mockNodeFindFirst, mockNodeCreate, mockNodeUpdate,

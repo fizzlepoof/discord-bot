@@ -1,4 +1,4 @@
-import mallaAPI from "./ApiClient";
+import mallaAPI from "@/api/malla/ApiClient";
 
 export interface AnalyticsResponse {
     gateway_distribution: GatewayDistrubutionResponse[];

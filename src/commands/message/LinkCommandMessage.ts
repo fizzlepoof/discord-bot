@@ -1,8 +1,8 @@
 import { Guild, Message, TextChannel } from "discord.js";
-import CommandMessage from "./CommandMessage";
-import meshDB from "../../MeshDB";
-import { fetchUserRoles } from "../../DiscordUtils";
-import logger from "../../Logger";
+import CommandMessage from "@/commands/message/CommandMessage";
+import meshDB from "@/MeshDB";
+import { fetchUserRoles } from "@/DiscordUtils";
+import logger from "@/Logger";
 
 export default class LinkCommandMessage extends CommandMessage {
 

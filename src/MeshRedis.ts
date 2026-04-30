@@ -1,6 +1,6 @@
 import { createClient, RedisClientType } from "redis";
-import { nodeId2hex, validateNodeId } from "./NodeUtils";
-import logger from "./Logger";
+import { nodeId2hex, validateNodeId } from "@/NodeUtils";
+import logger from "@/Logger";
 
 class MeshRedis {
   redisClient: RedisClientType;

@@ -1,6 +1,6 @@
 import crypto from "crypto";
 import { Data } from "../index.ts";
-import { MeshPacket } from "./MeshPacketCache.ts";
+import { MeshPacket } from "@/MeshPacketCache";
 
 const decryptionKeys = [
   "1PG7OiApB1nwvP+rz05pAQ==", // add default "AQ==" decryption key

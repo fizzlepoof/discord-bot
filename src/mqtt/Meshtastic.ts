@@ -1,9 +1,9 @@
 import { ServiceEnvelope, Position, User } from '../../index';
-import MeshPacketCache, { ServiceEnvelope as MeshServiceEnvelope } from '../MeshPacketCache';
-import { Platform } from './Platform';
-import { decrypt } from '../decrypt';
-import meshRedis from '../MeshRedis';
-import logger from '../Logger';
+import MeshPacketCache, { ServiceEnvelope as MeshServiceEnvelope } from '@/MeshPacketCache';
+import { Platform } from '@/mqtt/Platform';
+import { decrypt } from '@/decrypt';
+import meshRedis from '@/MeshRedis';
+import logger from '@/Logger';
 import meshDB from 'MeshDB';
 import config from 'Config';
 import { Message } from 'protobufjs';

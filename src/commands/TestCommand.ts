@@ -1,7 +1,7 @@
 import { ChatInputCommandInteraction, CacheType, MessageFlags, Guild } from "discord.js";
-import Command from "./Command";
-import { fetchStats } from "../api/malla/Stats";
-import logger from "../Logger";
+import Command from "@/commands/Command";
+import { fetchStats } from "@/api/malla/Stats";
+import logger from "@/Logger";
 
 export default class TestCommand extends Command {
 

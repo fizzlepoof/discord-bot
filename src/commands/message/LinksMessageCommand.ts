@@ -1,5 +1,5 @@
 import { APIEmbedField, Guild, Message } from "discord.js";
-import CommandMessage from "./CommandMessage";
+import CommandMessage from "@/commands/message/CommandMessage";
 import meshDB from "MeshDB";
 import { Pagination } from "pagination.djs";
 

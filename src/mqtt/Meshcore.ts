@@ -1,14 +1,14 @@
 import crypto from 'crypto';
 import { MeshCoreDecoder } from '@michaelhart/meshcore-decoder';
 import type { GroupTextPayload, AdvertPayload } from '@michaelhart/meshcore-decoder';
-import MeshPacketCache, { ServiceEnvelope as MeshServiceEnvelope } from '../MeshPacketCache';
-import { Platform } from './Platform';
+import MeshPacketCache, { ServiceEnvelope as MeshServiceEnvelope } from '@/MeshPacketCache';
+import { Platform } from '@/mqtt/Platform';
 import meshDB from 'MeshDB';
 import config from 'Config';
-import logger from '../Logger';
-import { announceNewMeshcoreNode } from '../MessageUtils';
+import logger from '@/Logger';
+import { announceNewMeshcoreNode } from '@/MessageUtils';
 import { Client } from 'discord.js';
-import { PAYLOAD_TYPE_ADVERT, PAYLOAD_TYPE_GRP_TXT } from './meshcore/PacketTypes';
+import { PAYLOAD_TYPE_ADVERT, PAYLOAD_TYPE_GRP_TXT } from '@/mqtt/meshcore/PacketTypes';
 
 export class Meshcore extends Platform {
   constructor(meshPacketCache: MeshPacketCache, discordClient?: Client) {

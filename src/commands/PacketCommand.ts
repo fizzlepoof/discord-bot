@@ -1,5 +1,5 @@
 import { ChatInputCommandInteraction } from "discord.js";
-import Command from "./Command";
+import Command from "@/commands/Command";
 
 export default class PacketCommand extends Command {
 

@@ -1,14 +1,14 @@
 import { ApplicationCommandOptionType } from "discord.js";
-import LinkNodeCommand from "./commands/LinkNodeCommand";
-import Command from "./commands/Command"
-import UnlinkNodeCommand from "./commands/UnlinkNodeCommand";
-import NodesCommand from "./commands/NodesCommand";
-import CommandMessage from "./commands/message/CommandMessage";
-import MqttCommand from "./commands/message/MqttCommand";
-// import TestCommand from "./commands/TestCommand";
-import WhoisCommand from "./commands/WhoisCommand";
-import WhoisMessageCommand from "./commands/message/WhoisMessageCommand";
-// import AnalyticsCommand from "./commands/AnalyticsCommand";
+import LinkNodeCommand from "@/commands/LinkNodeCommand";
+import Command from "@/commands/Command"
+import UnlinkNodeCommand from "@/commands/UnlinkNodeCommand";
+import NodesCommand from "@/commands/NodesCommand";
+import CommandMessage from "@/commands/message/CommandMessage";
+import MqttCommand from "@/commands/message/MqttCommand";
+// import TestCommand from "@/commands/TestCommand";
+import WhoisCommand from "@/commands/WhoisCommand";
+import WhoisMessageCommand from "@/commands/message/WhoisMessageCommand";
+// import AnalyticsCommand from "@/commands/AnalyticsCommand";
 // import MallaCommand from "@commands/malla/MallaCommand";
 // import PositionCommand from "@commands/PositionCommand";
 import { Flags } from "Flags";

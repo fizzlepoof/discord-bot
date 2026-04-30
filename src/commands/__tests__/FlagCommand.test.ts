@@ -1,5 +1,5 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
-import { makeInteraction, makeNode, MESHTASTIC_NODE_ID } from './helpers';
+import { makeInteraction, makeNode, MESHTASTIC_NODE_ID } from '@/commands/__tests__/helpers';
 
 const { mockNodeFindFirst, mockFlagFindFirst, mockFlagUpsert, mockFlagFindMany } = vi.hoisted(() => ({
   mockNodeFindFirst: vi.fn(),
@@ -39,8 +39,8 @@ vi.mock('pagination.djs', () => ({
 
 vi.mock('errors/NodeError', async (importOriginal) => importOriginal());
 
-import FlagCommand from '../FlagCommand';
-import { FlagError } from '../errors/FlagError';
+import FlagCommand from '@/commands/FlagCommand';
+import { FlagError } from '@/commands/errors/FlagError';
 
 const linkedNode = makeNode({ discordId: 'user-abc123' });
 
