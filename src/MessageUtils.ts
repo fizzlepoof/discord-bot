@@ -256,6 +256,7 @@ const announceNewMeshcoreNode = async (
     .setDescription(`**${displayName}** has appeared on the mesh for the first time.`)
     .addFields(
       { name: 'Public Key', value: `\`${publicKey}\``, inline: true },
+      { name: 'Analyzer', value: `[View Node](https://analyzer.nashme.sh/#/${publicKey})`, inline: true },
       ...(hopCount > 0 ? [{ name: 'Hops', value: `${hopCount}`, inline: true }] : []),
     )
     .setTimestamp(new Date(timestamp * 1000))
