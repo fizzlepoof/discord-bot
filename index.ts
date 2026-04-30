@@ -26,8 +26,8 @@ import meshDB from "./src/MeshDB";
 import config from "./src/Config";
 import logger from "./src/Logger";
 import { CommandMessageType, CommandType, commands, messageCommands } from "./src/Commands";
-import { processTextMessage } from "./src/MessageUtils";
-import { Platform } from "./src/mqtt/Platform";
+import { Platform as MqttPlatform } from "./src/mqtt/Platform";
+import { Platform as MessagePlatform } from "./src/processor/Platform";
 import LinkCommandMessage from "./src/commands/message/LinkCommandMessage";
 import { DiscordError } from "errors/error";
 import { NodeError } from "errors/NodeError";
@@ -351,7 +351,7 @@ client.once("ready", async () => {
 
         logger.info(`[packetProcessing] Sending to ${guild.name}`);
 
-        processTextMessage(packetGroup, client, guild, discordMessageIdCache);
+        MessagePlatform.route(packetGroup, client, guild, discordMessageIdCache);
       })
 
     });
@@ -382,7 +382,7 @@ client.once("ready", async () => {
   });
 
   mqttClient.on("message", async (topic, message) => {
-    await Platform.route(topic, message, meshPacketCache, client);
+    await MqttPlatform.route(topic, message, meshPacketCache, client);
   });
 });
 

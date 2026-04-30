@@ -6,7 +6,7 @@ import { Platform } from '@/mqtt/Platform';
 import meshDB from 'MeshDB';
 import config from 'Config';
 import logger from '@/Logger';
-import { announceNewMeshcoreNode } from '@/MessageUtils';
+import { MeshcoreProcessor } from '@/processor/MeshcoreProcessor';
 import { Client } from 'discord.js';
 import { PAYLOAD_TYPE_ADVERT, PAYLOAD_TYPE_GRP_TXT } from '@/mqtt/meshcore/PacketTypes';
 
@@ -156,7 +156,7 @@ export class Meshcore extends Platform {
     });
 
     if (!existingNode && this.discordClient) {
-      await announceNewMeshcoreNode(this.discordClient, publicKey, nodeName, 0, timestamp);
+      await MeshcoreProcessor.announceNewNode(this.discordClient, publicKey, nodeName, 0, timestamp);
     }
   }
 

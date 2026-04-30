@@ -1,0 +1,180 @@
+import meshDB from 'MeshDB';
+import logger from '@/Logger';
+import { PacketGroup } from '@/MeshPacketCache';
+import { Client, Guild, EmbedBuilder, GuildMember, User as DiscordUser, userMention } from 'discord.js';
+import config from 'Config';
+import { fetchDiscordChannel } from 'DiscordUtils';
+import { Platform } from '@/processor/Platform';
+import FifoCache from '@/FifoCache';
+
+export class MeshcoreProcessor extends Platform {
+  async process(
+    packetGroup: PacketGroup,
+    client: Client,
+    guild: Guild,
+    discordMessageIdCache: FifoCache<string, string>,
+  ): Promise<void> {
+    const envelope = packetGroup.serviceEnvelopes[0];
+    const packet = envelope.packet;
+    const packetTopic = envelope.topic;
+
+    const topicsForGuild: [] = config.content?.discord.guilds[guild.id].topics ?? null;
+    if (topicsForGuild === null) {
+      logger.info('[meshcore] no topics for guild');
+      return;
+    }
+
+    let hasTopic = false;
+    topicsForGuild.forEach((topic) => {
+      hasTopic ||= packetTopic.startsWith(topic);
+    });
+
+    if (!hasTopic) {
+      logger.info(`[meshcore] no topic found for packet_topic=${packetTopic} on ${guild.id}`);
+      return;
+    }
+
+    const rawText = packet.decoded.payload.toString();
+    const colonIdx = rawText.indexOf(': ');
+    const sender = colonIdx > 0 ? rawText.slice(0, colonIdx) : envelope.gatewayId;
+    const messageText = colonIdx > 0 ? rawText.slice(colonIdx + 2) : rawText;
+
+    const channelId = envelope.channelId;
+    const discordChannel = fetchDiscordChannel(guild, config.getDiscordChannelForMeshChannel(guild.id, channelId));
+
+    if (discordChannel === null) {
+      logger.warn(`[meshcore] no discord channel found for channelId: ${channelId}`);
+      return;
+    }
+
+    let ownerField: { name: string; value: string; inline: boolean } | null = null;
+    let avatarUrl: string | null = null;
+
+    const senderNode = await meshDB.client.node.findFirst({
+      where: { longName: sender, platform: 'meshcore' },
+    });
+
+    if (senderNode?.discordId) {
+      try {
+        let guildMember: GuildMember | DiscordUser;
+        try {
+          guildMember = await guild.members.fetch(senderNode.discordId);
+        } catch {
+          guildMember = await client.users.fetch(senderNode.discordId);
+        }
+        avatarUrl = guildMember.displayAvatarURL();
+        ownerField = { name: 'Owner', value: userMention(guildMember.id), inline: false };
+      } catch (e) {
+        logger.error(`[meshcore] failed to fetch discord user ${senderNode.discordId}: ${e instanceof Error ? e.stack : e}`);
+      }
+    }
+
+    const uniqueObservers = packetGroup.serviceEnvelopes.filter(
+      (se, i, self) => self.findIndex(s => s.gatewayId === se.gatewayId) === i
+    );
+
+    const observerNodes = await Promise.all(
+      uniqueObservers.map(se => meshDB.client.node.findFirst({ where: { hexId: se.gatewayId } }))
+    );
+
+    const observerLines = uniqueObservers.map((se, i) => {
+      const displayName = observerNodes[i]?.longName ?? se.gatewayId.slice(0, 4).toLowerCase();
+      return `[${displayName}](https://analyzer.nashme.sh/#/nodes/${se.gatewayId}) (${se.packet.rxSnr} / ${se.packet.rxRssi} dBm)`;
+    });
+
+    const observerFields = observerLines.length > 0 ? [{
+      name: 'Observers',
+      value: observerLines.join('\n'),
+      inline: false,
+    }] : [];
+
+    const longestPath = packetGroup.serviceEnvelopes
+      .map(se => se.pathHashes ?? [])
+      .reduce((best, p) => p.length > best.length ? p : best, []);
+    const resolvedPath = await MeshcoreProcessor.resolvePathHashes(longestPath);
+    const pathField = resolvedPath.length > 0 ? [{
+      name: 'Path',
+      value: resolvedPath.map(h => `\`${h}\``).join(' → '),
+      inline: false,
+    }] : [];
+
+    const authorOptions: { name: string; url: string; iconURL?: string } = {
+      name: sender,
+      url: `https://analyzer.nashme.sh/#/nodes/${envelope.gatewayId}`,
+    };
+    if (avatarUrl) {
+      authorOptions.iconURL = avatarUrl;
+    }
+
+    const embed = new EmbedBuilder()
+      .setAuthor(authorOptions)
+      .setDescription(messageText)
+      .addFields(
+        ...(ownerField ? [ownerField] : []),
+        { name: 'Packet', value: `[${envelope.contentHash}](https://analyzer.nashme.sh/#/packets/${envelope.contentHash})`, inline: true },
+        { name: 'Observer Count', value: `${uniqueObservers.length}`, inline: true },
+        ...pathField,
+        ...observerFields,
+      )
+      .setTimestamp(new Date(packet.rxTime * 1000))
+      .setFooter({ text: `#${channelId}` });
+
+    if (discordMessageIdCache.exists(packet.id.toString())) {
+      logger.info('[meshcore] updating message: ' + packet.id.toString());
+      const discordMessageId = discordMessageIdCache.get(packet.id.toString());
+      const originalMessage = await discordChannel.messages.fetch(discordMessageId);
+      await originalMessage.edit({ embeds: [embed] });
+    } else {
+      logger.info('[meshcore] sending message: ' + packet.id.toString());
+      const discordMessage = await discordChannel.send({ embeds: [embed] });
+      discordMessageIdCache.set(packet.id.toString(), discordMessage.id);
+    }
+  }
+
+  static async announceNewNode(
+    client: Client,
+    publicKey: string,
+    nodeName: string | null,
+    hopCount: number,
+    timestamp: number,
+  ): Promise<void> {
+    const displayName = nodeName ?? publicKey.slice(0, 8);
+    const embed = new EmbedBuilder()
+      .setTitle('New Node Seen')
+      .setDescription(`**${displayName}** has appeared on the mesh for the first time.`)
+      .addFields(
+        { name: 'Public Key', value: `\`${publicKey}\``, inline: true },
+        { name: 'Analyzer', value: `[View Node](https://analyzer.nashme.sh/#/nodes/${publicKey})`, inline: true },
+        ...(hopCount > 0 ? [{ name: 'Hops', value: `${hopCount}`, inline: true }] : []),
+      )
+      .setTimestamp(new Date(timestamp * 1000))
+      .setColor(0x00b0f4);
+
+    for (const guildConfig of config.getGuilds()) {
+      const channelId = config.getDiscordChannelForMeshChannel(guildConfig.guildId, 'public');
+      if (!channelId) continue;
+      const guild = client.guilds.cache.get(guildConfig.guildId);
+      if (!guild) continue;
+      const channel = fetchDiscordChannel(guild, channelId);
+      if (!channel) continue;
+      try {
+        await (channel as any).send({ embeds: [embed] });
+        logger.info(`[meshcore] announced new node ${displayName} to guild ${guildConfig.guildId}`);
+      } catch (e) {
+        logger.error(`[meshcore] failed to announce new node: ${e instanceof Error ? e.stack : e}`);
+      }
+    }
+  }
+
+  private static async resolvePathHashes(hashes: string[]): Promise<string[]> {
+    return Promise.all(hashes.map(async (hash) => {
+      const matches = await meshDB.client.node.findMany({
+        where: { hexId: { startsWith: hash }, platform: 'meshcore' },
+      });
+      if (matches.length === 1 && matches[0].longName) {
+        return matches[0].longName;
+      }
+      return hash;
+    }));
+  }
+}
