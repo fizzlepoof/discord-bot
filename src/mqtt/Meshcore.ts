@@ -107,12 +107,35 @@ export class Meshcore extends Platform {
     }
   }
 
+  private static parseAdvertName(payloadHex: string): string | null {
+    try {
+      const bytes = Buffer.from(payloadHex, 'hex');
+      if (bytes.length < 101) return null;
+
+      const flags = bytes[100];
+      if (!(flags & 0x80)) return null; // HasName bit
+
+      let offset = 101;
+      if (flags & 0x10) offset += 8; // HasLocation: lat(4) + lon(4)
+      if (flags & 0x20) offset += 2; // HasFeature1
+      if (flags & 0x40) offset += 2; // HasFeature2
+
+      if (offset >= bytes.length) return null;
+      const name = bytes.slice(offset).toString('utf8').replace(/\0.*$/, '').trim();
+      return name || null;
+    } catch {
+      return null;
+    }
+  }
+
   private async handleAdvert(payload: any): Promise<void> {
     let publicKey: string;
+    let nodeName: string | null = null;
     try {
       const packet = MeshCoreDecoder.decode(payload.raw);
       if (packet.payload.raw.length < 64) throw new Error('advert payload too short');
       publicKey = packet.payload.raw.slice(0, 64).toLowerCase();
+      nodeName = Meshcore.parseAdvertName(packet.payload.raw);
     } catch {
       if (!payload.origin_id) {
         logger.warn('[meshcore] advert: binary decode failed and no origin_id fallback');
@@ -120,8 +143,6 @@ export class Meshcore extends Platform {
       }
       publicKey = payload.origin_id.toLowerCase();
     }
-
-    const nodeName: string | null = payload.origin ?? null;
     const timestamp = Date.now() / 1000;
 
     logger.info(`[meshcore] advert public_key=${publicKey} name=${nodeName}`);

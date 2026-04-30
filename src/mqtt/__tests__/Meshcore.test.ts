@@ -167,12 +167,20 @@ describe('Meshcore', () => {
 
   // 32-byte test public key (64 hex chars) returned as first part of mocked payload.raw
   const TEST_PUB_KEY = 'cafe0011cafe0011cafe0011cafe0011cafe0011cafe0011cafe0011cafe0011';
+  // pubkey(32) + timestamp(4) + signature(64) + flags(1, HasName=0x80) + "BinaryNode"
+  const TEST_ADVERT_BINARY_WITH_NAME = TEST_PUB_KEY + '00000000' + '00'.repeat(64) + '80' + '42696e6172794e6f6465';
+  // pubkey(32) + timestamp(4) + signature(64) + flags(1, no name)
+  const TEST_ADVERT_BINARY_NO_NAME = TEST_PUB_KEY + '00000000' + '00'.repeat(64) + '00';
+
   const mockAdvertPacket = () => mockDecode.mockReturnValue({
-    payload: { raw: TEST_PUB_KEY + 'deadbeef' },
+    payload: { raw: TEST_ADVERT_BINARY_WITH_NAME },
+  });
+  const mockAdvertPacketNoName = () => mockDecode.mockReturnValue({
+    payload: { raw: TEST_ADVERT_BINARY_NO_NAME },
   });
 
   describe('Advert', () => {
-    it('upserts node using public key from binary payload', async () => {
+    it('upserts node using public key and name from binary payload', async () => {
       mockAdvertPacket();
       mockFindFirst.mockResolvedValue(null);
 
@@ -181,17 +189,16 @@ describe('Meshcore', () => {
       expect(mockUpsert).toHaveBeenCalledOnce();
       expect(mockUpsert).toHaveBeenCalledWith({
         where: { hexId: TEST_PUB_KEY },
-        update: { longName: 'TestGateway' },
-        create: { hexId: TEST_PUB_KEY, longName: 'TestGateway', platform: 'meshcore' },
+        update: { longName: 'BinaryNode' },
+        create: { hexId: TEST_PUB_KEY, longName: 'BinaryNode', platform: 'meshcore' },
       });
     });
 
-    it('upserts null name when advert has no origin', async () => {
-      mockAdvertPacket();
+    it('upserts null name when binary has no name', async () => {
+      mockAdvertPacketNoName();
       mockFindFirst.mockResolvedValue(null);
-      const noOrigin = { type: 'PACKET', packet_type: '4', raw: 'deadbeef', origin_id: 'aa11bb22cc33' };
 
-      await meshcore.handle('meshcore/test', msg(noOrigin));
+      await meshcore.handle('meshcore/test', msg(ADVERT));
 
       expect(mockUpsert).toHaveBeenCalledWith(expect.objectContaining({
         update: { longName: null },
