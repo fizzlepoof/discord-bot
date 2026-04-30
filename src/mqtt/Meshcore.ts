@@ -105,10 +105,17 @@ export class Meshcore extends Platform {
   }
 
   private async handleAdvert(payload: any): Promise<void> {
-    const publicKey = payload.origin_id?.toLowerCase();
-    if (!publicKey) {
-      logger.warn('[meshcore] advert missing origin_id');
-      return;
+    let publicKey: string;
+    try {
+      const packet = MeshCoreDecoder.decode(payload.raw);
+      if (packet.payload.raw.length < 64) throw new Error('advert payload too short');
+      publicKey = packet.payload.raw.slice(0, 64).toLowerCase();
+    } catch {
+      if (!payload.origin_id) {
+        logger.warn('[meshcore] advert: binary decode failed and no origin_id fallback');
+        return;
+      }
+      publicKey = payload.origin_id.toLowerCase();
     }
 
     const nodeName: string | null = payload.origin ?? null;

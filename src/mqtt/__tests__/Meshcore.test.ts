@@ -165,21 +165,29 @@ describe('Meshcore', () => {
     });
   });
 
+  // 32-byte test public key (64 hex chars) returned as first part of mocked payload.raw
+  const TEST_PUB_KEY = 'cafe0011cafe0011cafe0011cafe0011cafe0011cafe0011cafe0011cafe0011';
+  const mockAdvertPacket = () => mockDecode.mockReturnValue({
+    payload: { raw: TEST_PUB_KEY + 'deadbeef' },
+  });
+
   describe('Advert', () => {
-    it('upserts node using origin_id and origin from MQTT payload', async () => {
+    it('upserts node using public key from binary payload', async () => {
+      mockAdvertPacket();
       mockFindFirst.mockResolvedValue(null);
 
       await meshcore.handle('meshcore/test', msg(ADVERT));
 
       expect(mockUpsert).toHaveBeenCalledOnce();
       expect(mockUpsert).toHaveBeenCalledWith({
-        where: { hexId: 'aa11bb22cc33' },
+        where: { hexId: TEST_PUB_KEY },
         update: { longName: 'TestGateway' },
-        create: { hexId: 'aa11bb22cc33', longName: 'TestGateway', platform: 'meshcore' },
+        create: { hexId: TEST_PUB_KEY, longName: 'TestGateway', platform: 'meshcore' },
       });
     });
 
     it('upserts null name when advert has no origin', async () => {
+      mockAdvertPacket();
       mockFindFirst.mockResolvedValue(null);
       const noOrigin = { type: 'PACKET', packet_type: '4', raw: 'deadbeef', origin_id: 'aa11bb22cc33' };
 
@@ -191,7 +199,19 @@ describe('Meshcore', () => {
       }));
     });
 
-    it('does not upsert when origin_id is missing', async () => {
+    it('falls back to origin_id when binary decode fails', async () => {
+      mockDecode.mockImplementation(() => { throw new Error('bad packet'); });
+      mockFindFirst.mockResolvedValue(null);
+
+      await meshcore.handle('meshcore/test', msg(ADVERT));
+
+      expect(mockUpsert).toHaveBeenCalledOnce();
+      const { where } = mockUpsert.mock.calls[0][0];
+      expect(where.hexId).toBe('aa11bb22cc33');
+    });
+
+    it('does not upsert when binary decode fails and no origin_id', async () => {
+      mockDecode.mockImplementation(() => { throw new Error('bad packet'); });
       const noOriginId = { type: 'PACKET', packet_type: '4', raw: 'deadbeef', origin: 'TestGateway' };
 
       await meshcore.handle('meshcore/test', msg(noOriginId));

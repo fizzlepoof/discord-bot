@@ -255,7 +255,7 @@ const announceNewMeshcoreNode = async (
     .setTitle('New Node Seen')
     .setDescription(`**${displayName}** has appeared on the mesh for the first time.`)
     .addFields(
-      { name: 'Public Key', value: `\`${publicKey.slice(0, 16)}…\``, inline: true },
+      { name: 'Public Key', value: `\`${publicKey}\``, inline: true },
       ...(hopCount > 0 ? [{ name: 'Hops', value: `${hopCount}`, inline: true }] : []),
     )
     .setTimestamp(new Date(timestamp * 1000))
