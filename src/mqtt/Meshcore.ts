@@ -8,6 +8,7 @@ import config from 'Config';
 import logger from '../Logger';
 import { announceNewMeshcoreNode } from '../MessageUtils';
 import { Client } from 'discord.js';
+import { PAYLOAD_TYPE_ADVERT, PAYLOAD_TYPE_GRP_TXT } from './meshcore/PacketTypes';
 
 export class Meshcore extends Platform {
   constructor(meshPacketCache: MeshPacketCache, discordClient?: Client) {
@@ -18,9 +19,11 @@ export class Meshcore extends Platform {
     const payload = JSON.parse(message.toString());
     logger.info(`[meshcore] raw: ${JSON.stringify(payload)}`);
 
-    if (payload.type === 'PACKET' && (payload.packet_type === '3' || payload.packet_type === '5')) {
+    const packetType = parseInt(payload.packet_type, 10);
+    // if (payload.type === 'PACKET' && (packetType === PAYLOAD_TYPE_ACK || packetType === PAYLOAD_TYPE_GRP_TXT)) {
+    if (payload.type === 'PACKET' && packetType === PAYLOAD_TYPE_GRP_TXT) {
       await this.handleGroupText(topic, payload);
-    } else if (payload.type === 'PACKET' && payload.packet_type === '4') {
+    } else if (payload.type === 'PACKET' && packetType === PAYLOAD_TYPE_ADVERT) {
       await this.handleAdvert(payload);
     } else if (topic.endsWith('/status') && payload.origin_id) {
       await this.handleStatus(payload);
