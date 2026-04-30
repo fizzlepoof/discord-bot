@@ -1,5 +1,6 @@
 import {
   Client,
+  EmbedBuilder,
   GatewayIntentBits,
   REST,
   User as DiscordUser,
@@ -7,6 +8,7 @@ import {
   MessageFlags,
   Routes,
   ApplicationCommandOptionType,
+  TextChannel,
 } from "discord.js";
 import { fileURLToPath } from "url";
 import path, { dirname } from "path";
@@ -25,7 +27,7 @@ import config from "./src/Config";
 import logger from "./src/Logger";
 import { CommandMessageType, CommandType, commands, messageCommands } from "./src/Commands";
 import { processTextMessage } from "./src/MessageUtils";
-import { handleMqttMessage } from "./src/MqttUtils";
+import { Platform } from "./src/mqtt/Platform";
 import LinkCommandMessage from "./src/commands/message/LinkCommandMessage";
 import { DiscordError } from "errors/error";
 import { NodeError } from "errors/NodeError";
@@ -37,10 +39,9 @@ const INSTANCE_ID = (() => {
 })();
 logger.init(INSTANCE_ID);
 
-logger.info(`Starting Mesh Logger (v${process.env.APP_VERSION ?? "dev"})`);
+const APP_VERSION = process.env.APP_VERSION ?? 'dev';
+logger.info(`Starting Mesh Logger (v${APP_VERSION})`);
 
-const NODE_INFO_UPDATES = true;
-// const NODE_INFO_UPDATES = process.env["NODE_INFO_UPDATES"] === "1";
 const RELOAD_COMMANDS = process.env["RELOAD_COMMANDS"] === "1";
 
 const __filename = fileURLToPath(import.meta.url);
@@ -124,8 +125,57 @@ const rest = new REST({ version: "10" }).setToken(config.content.discord.token);
   }
 })();
 
+function buildStatusEmbed(type: 'online' | 'offline'): EmbedBuilder {
+  const now = new Date();
+  if (type === 'online') {
+    return new EmbedBuilder()
+      .setColor(0x2ecc71)
+      .setTitle('Bot Online')
+      .setDescription(`The bot has started and is ready.\n**Version:** \`${APP_VERSION}\``)
+      .setTimestamp(now);
+  }
+  return new EmbedBuilder()
+    .setColor(0xe74c3c)
+    .setTitle('Bot Offline')
+    .setDescription('The bot is shutting down.')
+    .setTimestamp(now);
+}
+
+async function broadcastStatus(type: 'online' | 'offline'): Promise<void> {
+  const embed = buildStatusEmbed(type);
+  const sends: Promise<any>[] = [];
+  client.guilds.cache.forEach((guild) => {
+    if (!config.hasGuild(guild.id)) return;
+    const guildConfig = config.getGuildConfig(guild.id);
+    const channelId = guildConfig?.homeChannel
+      ?? config.getDiscordChannelForMeshChannel(guild.id, 'default');
+    if (!channelId) return;
+    const channel = guild.channels.cache.find(
+      (ch) => ch.id === channelId && ch.isTextBased()
+    ) as TextChannel | undefined;
+    if (channel) sends.push(channel.send({ embeds: [embed] }));
+  });
+  await Promise.allSettled(sends);
+}
+
+async function shutdown(): Promise<void> {
+  logger.info('Shutting down...');
+  try {
+    await Promise.race([
+      broadcastStatus('offline'),
+      new Promise((resolve) => setTimeout(resolve, 5000)),
+    ]);
+  } catch (e) {
+    logger.error(e);
+  }
+  process.exit(0);
+}
+
+process.on('SIGTERM', shutdown);
+process.on('SIGINT', shutdown);
+
 // When Discord client is ready, start the MQTT connection.
-client.once("ready", () => {
+client.once("ready", async () => {
   const user = client.user;
 
   if (user === null) {
@@ -153,6 +203,8 @@ client.once("ready", () => {
     logger.error("No channels found to join");
     return;
   }
+
+  await broadcastStatus('online');
 
   // Connect to the MQTT broker.
   const mqttClient = mqtt.connect(config.content.mqtt.host ?? 'mqtt.tnmesh.org', {
@@ -263,7 +315,7 @@ client.once("ready", () => {
         return;
       }
 
-      logger.error(`${interaction.user.displayName}: ${error}`);
+      logger.error(`${interaction.user.displayName}: ${error instanceof Error ? error.stack : error}`);
 
       await interaction.reply({
         content: 'Something went wrong with this command',
@@ -306,7 +358,7 @@ client.once("ready", () => {
   }, 5000);
 
   mqttClient.on("error", (err) => {
-    logger.error(`MQTT Client Error: ${err}`);
+    logger.error(`MQTT Client Error: ${err instanceof Error ? err.stack : err}`);
   });
 
   mqttClient.on("connect", () => {
@@ -314,7 +366,7 @@ client.once("ready", () => {
     // Subscribe to the topic where your packets are published.
     mqttClient.subscribe("msh/US/#", (err) => {
       if (err) {
-        logger.error(`Error subscribing to MQTT topic: ${err}`);
+        logger.error(`Error subscribing to MQTT topic: ${err instanceof Error ? err.stack : err}`);
       } else {
         logger.info("Subscribed to MQTT topic msh/US/#");
       }
@@ -322,7 +374,7 @@ client.once("ready", () => {
 
     mqttClient.subscribe("meshcore/#", (err) => {
       if (err) {
-        logger.error(`Error subscribing to MQTT topic: ${err}`);
+        logger.error(`Error subscribing to MQTT topic: ${err instanceof Error ? err.stack : err}`);
       } else {
         logger.info("Subscribed to MQTT topic meshcore/#");
       }
@@ -330,7 +382,7 @@ client.once("ready", () => {
   });
 
   mqttClient.on("message", async (topic, message) => {
-    await handleMqttMessage(topic, message, meshPacketCache, NODE_INFO_UPDATES, client);
+    await Platform.route(topic, message, meshPacketCache, client);
   });
 });
 

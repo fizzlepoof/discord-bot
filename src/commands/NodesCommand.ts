@@ -1,6 +1,6 @@
 import { ChatInputCommandInteraction, CacheType, MessageFlags, EmbedAuthorOptions, RestOrArray, APIEmbedField } from "discord.js";
-import { nodeHex2id} from "../NodeUtils";
-import Command from "./Command";
+import { nodeHex2id} from "@/NodeUtils";
+import Command from "@/commands/Command";
 import meshDB from "MeshDB";
 import { Pagination } from "pagination.djs";
 import config from "Config";

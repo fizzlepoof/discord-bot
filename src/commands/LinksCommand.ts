@@ -1,8 +1,8 @@
 import { ChatInputCommandInteraction, CacheType, MessageFlags, userMention } from "discord.js";
-import Command from "./Command";
-import logger from "../Logger";
-import { fetchNodeId } from "../NodeUtils";
-import meshDB from "../MeshDB";
+import Command from "@/commands/Command";
+import logger from "@/Logger";
+import { fetchNodeId } from "@/NodeUtils";
+import meshDB from "@/MeshDB";
 
 export default class LinksCommand extends Command {
 

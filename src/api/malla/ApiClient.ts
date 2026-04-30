@@ -1,4 +1,4 @@
-import ApiClient, { ApiOptions } from "../ApiClient";
+import ApiClient, { ApiOptions } from "@/api/ApiClient";
 
 class MallaApiClient extends ApiClient {
 

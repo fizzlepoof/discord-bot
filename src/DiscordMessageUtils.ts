@@ -1,8 +1,8 @@
 import { GuildMember, User as DiscordUser, userMention, Guild, Client } from "discord.js";
-import { nodeHex2id, nodeId2hex, validateNodeId } from "./NodeUtils";
-import meshRedis from "./MeshRedis";
-import logger from "./Logger";
-import { DecodedPosition, decodedPositionToString, PacketGroup } from "./MeshPacketCache";
+import { nodeHex2id, nodeId2hex, validateNodeId } from "@/NodeUtils";
+import meshRedis from "@/MeshRedis";
+import logger from "@/Logger";
+import { DecodedPosition, decodedPositionToString, PacketGroup } from "@/MeshPacketCache";
 import { Position } from "..";
 import meshDB from "MeshDB";
 import { Flag, Node } from "generated/prisma/client";
@@ -286,7 +286,7 @@ export const createDiscordMessage = async (packetGroup: PacketGroup, text: strin
 
     return content;
   } catch (err) {
-    logger.error("Error: " + String(err));
+    logger.error(err);
   }
 };
 

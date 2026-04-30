@@ -1,0 +1,174 @@
+import crypto from 'crypto';
+import { MeshCoreDecoder } from '@michaelhart/meshcore-decoder';
+import type { GroupTextPayload, AdvertPayload } from '@michaelhart/meshcore-decoder';
+import MeshPacketCache, { ServiceEnvelope as MeshServiceEnvelope } from '@/MeshPacketCache';
+import { Platform } from '@/mqtt/Platform';
+import meshDB from 'MeshDB';
+import config from 'Config';
+import logger from '@/Logger';
+import { announceNewMeshcoreNode } from '@/MessageUtils';
+import { Client } from 'discord.js';
+import { PAYLOAD_TYPE_ADVERT, PAYLOAD_TYPE_GRP_TXT } from '@/mqtt/meshcore/PacketTypes';
+
+export class Meshcore extends Platform {
+  constructor(meshPacketCache: MeshPacketCache, discordClient?: Client) {
+    super(meshPacketCache, discordClient);
+  }
+
+  async handle(topic: string, message: Buffer): Promise<void> {
+    const payload = JSON.parse(message.toString());
+    logger.info(`[meshcore] raw: ${JSON.stringify(payload)}`);
+
+    const packetType = parseInt(payload.packet_type, 10);
+    // if (payload.type === 'PACKET' && (packetType === PAYLOAD_TYPE_ACK || packetType === PAYLOAD_TYPE_GRP_TXT)) {
+    if (payload.type === 'PACKET' && packetType === PAYLOAD_TYPE_GRP_TXT) {
+      await this.handleGroupText(topic, payload);
+    } else if (payload.type === 'PACKET' && packetType === PAYLOAD_TYPE_ADVERT) {
+      await this.handleAdvert(payload);
+    } else if (topic.endsWith('/status') && payload.origin_id) {
+      await this.handleStatus(payload);
+    }
+  }
+
+  private async handleGroupText(topic: string, payload: any): Promise<void> {
+    const channelKeys: Record<string, string> = config.content.meshcore?.channels ?? {};
+    let decoded = false;
+
+    for (const [channelName, keyHex] of Object.entries(channelKeys)) {
+      const keyStore = MeshCoreDecoder.createKeyStore({ channelSecrets: [keyHex] });
+      let packet;
+      try {
+        packet = MeshCoreDecoder.decode(payload.raw, { keyStore });
+      } catch {
+        continue;
+      }
+
+      const grpText = packet.payload.decoded as GroupTextPayload | null;
+      if (!grpText?.decrypted) continue;
+
+      const { timestamp: plaintextTimestamp, sender, message: messageText } = grpText.decrypted;
+      const rawBytes = Buffer.from(payload.raw, 'hex');
+      const payloadBytes = Buffer.from(packet.payload.raw, 'hex');
+      const contentHash = crypto.createHash('sha256')
+        .update(Buffer.concat([rawBytes.slice(0, 1), payloadBytes]))
+        .digest('hex')
+        .slice(0, 16)
+        .toUpperCase();
+      const hopCount = packet.pathLength;
+      const senderName = sender ?? payload.origin;
+
+      logger.info(`[meshcore] [${channelName}] id=${contentHash} hops=${hopCount} observer=${payload.origin} observer_id=${payload.origin_id.toLowerCase()} from=${senderName}: ${messageText}`);
+
+      const packetId = parseInt(contentHash.slice(0, 8), 16);
+      const fromId = packet.path?.[0]
+        ? parseInt(packet.path[0], 16)
+        : parseInt(payload.origin_id.slice(0, 8), 16);
+
+      const envelope: MeshServiceEnvelope = {
+        packet: {
+          from: fromId,
+          to: 0xFFFFFFFF,
+          channel: 0,
+          encrypted: Buffer.alloc(0),
+          id: packetId,
+          rxTime: plaintextTimestamp,
+          rxSnr: parseFloat(payload.SNR ?? '0'),
+          hopLimit: 0,
+          hopStart: hopCount,
+          wantAck: false,
+          rxRssi: parseInt(payload.RSSI ?? '0'),
+          decoded: {
+            portnum: 1,
+            payload: Buffer.from(`${senderName}: ${messageText}`),
+          },
+        },
+        mqttTime: new Date(),
+        channelId: channelName,
+        gatewayId: payload.origin_id.toLowerCase(),
+        topic,
+        mqttServer: config.content.mqtt.host,
+        platform: 'meshcore',
+        contentHash: contentHash.toLowerCase(),
+        pathHashes: packet.path ?? undefined,
+      };
+
+      this.addToCache(envelope, topic);
+      decoded = true;
+      break;
+    }
+
+    if (!decoded) {
+      let channelHashHex = 'unknown';
+      try {
+        const base = MeshCoreDecoder.decode(payload.raw);
+        channelHashHex = (base.payload.decoded as GroupTextPayload)?.channelHash ?? 'unknown';
+      } catch {}
+      logger.info(`[meshcore] no key matched channel 0x${channelHashHex} (origin=${payload.origin})`);
+    }
+  }
+
+  private static parseAdvertName(payloadHex: string): string | null {
+    try {
+      const bytes = Buffer.from(payloadHex, 'hex');
+      if (bytes.length < 101) return null;
+
+      const flags = bytes[100];
+      if (!(flags & 0x80)) return null; // HasName bit
+
+      let offset = 101;
+      if (flags & 0x10) offset += 8; // HasLocation: lat(4) + lon(4)
+      if (flags & 0x20) offset += 2; // HasFeature1
+      if (flags & 0x40) offset += 2; // HasFeature2
+
+      if (offset >= bytes.length) return null;
+      const name = bytes.slice(offset).toString('utf8').replace(/\0.*$/, '').trim();
+      return name || null;
+    } catch {
+      return null;
+    }
+  }
+
+  private async handleAdvert(payload: any): Promise<void> {
+    let publicKey: string;
+    let nodeName: string | null = null;
+    try {
+      const packet = MeshCoreDecoder.decode(payload.raw);
+      if (packet.payload.raw.length < 64) throw new Error('advert payload too short');
+      publicKey = packet.payload.raw.slice(0, 64).toLowerCase();
+      nodeName = Meshcore.parseAdvertName(packet.payload.raw);
+    } catch {
+      if (!payload.origin_id) {
+        logger.warn('[meshcore] advert: binary decode failed and no origin_id fallback');
+        return;
+      }
+      publicKey = payload.origin_id.toLowerCase();
+    }
+    const timestamp = Date.now() / 1000;
+
+    logger.info(`[meshcore] advert public_key=${publicKey} name=${nodeName}`);
+
+    const existingNode = await meshDB.client.node.findFirst({ where: { hexId: publicKey } });
+
+    await meshDB.client.node.upsert({
+      where: { hexId: publicKey },
+      update: { longName: nodeName },
+      create: { hexId: publicKey, longName: nodeName, platform: 'meshcore' },
+    });
+
+    if (!existingNode && this.discordClient) {
+      await announceNewMeshcoreNode(this.discordClient, publicKey, nodeName, 0, timestamp);
+    }
+  }
+
+  private async handleStatus(payload: any): Promise<void> {
+    const originId = payload.origin_id.toLowerCase();
+    const exists = await meshDB.client.node.findFirst({ where: { hexId: originId } });
+
+    if (!exists) {
+      await meshDB.client.node.create({
+        data: { hexId: originId, longName: payload.origin ?? null, platform: 'meshcore' },
+      });
+      logger.info(`[meshcore] stored new node from status: ${originId} (${payload.origin ?? 'unnamed'})`);
+    }
+  }
+}

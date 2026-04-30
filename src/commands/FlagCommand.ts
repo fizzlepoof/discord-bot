@@ -4,7 +4,7 @@ import meshDB from "MeshDB";
 import { Flag, Node } from "generated/prisma/client";
 import { FlagProperties, Flags, FlagValue } from "Flags";
 import { FlagRepository } from "@repositories/FlagRepository";
-import { FlagError } from "./errors/FlagError";
+import { FlagError } from "@/commands/errors/FlagError";
 import { NodeError } from "errors/NodeError";
 import { Pagination } from "pagination.djs";
 import logger from "Logger";

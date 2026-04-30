@@ -1,7 +1,7 @@
 import { APIEmbedField, ChatInputCommandInteraction, EmbedBuilder, MessageFlags, userMention } from "discord.js";
-import Command from "./Command";
-import logger from "../Logger";
-import meshDB from "../MeshDB";
+import Command from "@/commands/Command";
+import logger from "@/Logger";
+import meshDB from "@/MeshDB";
 import { NodeError } from "errors/NodeError";
 import { Node } from "generated/prisma/client";
 

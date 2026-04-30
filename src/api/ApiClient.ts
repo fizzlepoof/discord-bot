@@ -1,4 +1,4 @@
-import logger from "../Logger";
+import logger from "@/Logger";
 
 export interface ApiOptions {
   headers?: Record<string, string>;
@@ -43,7 +43,7 @@ export default abstract class ApiClient {
 
       return null as T;
     } catch (error) {
-      logger.error(`API Error: ${error}`);
+      logger.error(`API Error: ${error instanceof Error ? error.stack : error}`);
       throw error;
     }
   }

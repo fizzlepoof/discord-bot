@@ -1,7 +1,7 @@
 import { EmbedBuilder, Guild, Message, TextChannel, User, userMention } from "discord.js";
-import CommandMessage from "./CommandMessage";
-import { NodeSearchNodeResponse, searchNode } from "../../api/malla/Nodes";
-import meshRedis from "../../MeshRedis";
+import CommandMessage from "@/commands/message/CommandMessage";
+import { NodeSearchNodeResponse, searchNode } from "@/api/malla/Nodes";
+import meshRedis from "@/MeshRedis";
 import config from "Config";
 
 

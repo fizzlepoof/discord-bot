@@ -1,4 +1,4 @@
-import mallaAPI from "./ApiClient";
+import mallaAPI from "@/api/malla/ApiClient";
 
 export interface NodeSearchNodeResponse {
     gateway_packet_count_24h: number;

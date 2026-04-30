@@ -1,8 +1,8 @@
-import { nodeId2hex } from "./NodeUtils";
-import { createDiscordMessage } from "./DiscordMessageUtils";
-import meshRedis from "./MeshRedis";
-import logger from "./Logger";
-import { PacketGroup } from "./MeshPacketCache";
+import { nodeId2hex } from "@/NodeUtils";
+import { createDiscordMessage } from "@/DiscordMessageUtils";
+import meshRedis from "@/MeshRedis";
+import logger from "@/Logger";
+import { PacketGroup } from "@/MeshPacketCache";
 import { Client, Guild, EmbedBuilder, GuildMember, User as DiscordUser, userMention } from "discord.js";
 import config from "Config";
 import { fetchDiscordChannel } from "DiscordUtils";
@@ -164,7 +164,7 @@ const processMeshcoreMessage = async (packetGroup: PacketGroup, client: Client, 
       avatarUrl = guildMember.displayAvatarURL();
       ownerField = { name: 'Owner', value: userMention(guildMember.id), inline: false };
     } catch (e) {
-      logger.error(`[meshcore] failed to fetch discord user ${senderNode.discordId}: ${e}`);
+      logger.error(`[meshcore] failed to fetch discord user ${senderNode.discordId}: ${e instanceof Error ? e.stack : e}`);
     }
   }
 
@@ -210,7 +210,7 @@ const processMeshcoreMessage = async (packetGroup: PacketGroup, client: Client, 
     .setDescription(messageText)
     .addFields(
       ...(ownerField ? [ownerField] : []),
-      { name: 'Packet', value: `[${envelope.contentHash.slice(0, 8)}](https://analyzer.nashme.sh/#/packets/${envelope.contentHash})`, inline: true },
+      { name: 'Packet', value: `[${envelope.contentHash}](https://analyzer.nashme.sh/#/packets/${envelope.contentHash})`, inline: true },
       { name: 'Observer Count', value: `${uniqueObservers.length}`, inline: true },
       ...pathField,
       ...observerFields,
@@ -255,7 +255,8 @@ const announceNewMeshcoreNode = async (
     .setTitle('New Node Seen')
     .setDescription(`**${displayName}** has appeared on the mesh for the first time.`)
     .addFields(
-      { name: 'Public Key', value: `\`${publicKey.slice(0, 16)}…\``, inline: true },
+      { name: 'Public Key', value: `\`${publicKey}\``, inline: true },
+      { name: 'Analyzer', value: `[View Node](https://analyzer.nashme.sh/#/${publicKey})`, inline: true },
       ...(hopCount > 0 ? [{ name: 'Hops', value: `${hopCount}`, inline: true }] : []),
     )
     .setTimestamp(new Date(timestamp * 1000))
@@ -272,7 +273,7 @@ const announceNewMeshcoreNode = async (
       await (channel as any).send({ embeds: [embed] });
       logger.info(`[meshcore] announced new node ${displayName} to guild ${guildConfig.guildId}`);
     } catch (e) {
-      logger.error(`[meshcore] failed to announce new node: ${e}`);
+      logger.error(`[meshcore] failed to announce new node: ${e instanceof Error ? e.stack : e}`);
     }
   }
 };

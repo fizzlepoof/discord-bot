@@ -1,5 +1,5 @@
 import { ChatInputCommandInteraction, CacheType, MessageFlags, userMention, APIEmbedField } from "discord.js";
-import Command from "./Command";
+import Command from "@/commands/Command";
 import { findClassForCommand } from "Commands";
 import { Pagination } from "pagination.djs";
 

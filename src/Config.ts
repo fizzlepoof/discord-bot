@@ -1,5 +1,5 @@
 import * as fsPromises from 'fs/promises';
-import logger from './Logger';
+import logger from '@/Logger';
 
 export interface ConfigInterface {
     environment: string;
@@ -10,7 +10,6 @@ export interface ConfigInterface {
     meshcore: MeshcoreConfigInterface;
     redis: RedisConfigInterface;
     db: DBConfigInterface;
-    version: string;
 }
 
 export interface DBConfigInterface {
@@ -29,6 +28,7 @@ export interface MqttConfigInterface {
     port: number;
     username: string;
     password: string;
+    loggingEnabled?: boolean;
 }
 
 export interface MeshtasticConfigInterface {
@@ -54,6 +54,7 @@ export interface GuildConfigInterface {
     topics: string[];
     malla: string;
     channels: string[];
+    homeChannel?: string;
 }
 
 class Config {
@@ -69,7 +70,6 @@ class Config {
             }
 
             // this.validateConfiguration();
-            logger.info(`Version: ${this.content.version}`);
             logger.info(`Environment: ${this.content.environment}`);
         } catch (error: any) {
             logger.error(error)

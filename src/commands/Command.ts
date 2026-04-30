@@ -1,5 +1,5 @@
 import { APIEmbedField, CacheType, ChatInputCommandInteraction, MessageFlags, userMention } from "discord.js";
-import { fetchNodeId as _fetchNodeId, validateNodeId } from "../NodeUtils";
+import { fetchNodeId as _fetchNodeId, validateNodeId } from "@/NodeUtils";
 import { Node } from "generated/prisma/client";
 import meshDB from "MeshDB";
 import { NodeError } from "errors/NodeError";
