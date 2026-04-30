@@ -44,14 +44,13 @@ export abstract class Platform {
     topic: string,
     message: Buffer,
     meshPacketCache: MeshPacketCache,
-    nodeInfoUpdates: boolean,
     discordClient?: Client,
   ): Promise<void> {
     try {
       if (topic.includes('msh')) {
         if (config.content.mqtt.loggingEnabled) logRawPacket('meshtastic', topic, message);
         const { Meshtastic } = await import('./Meshtastic');
-        await new Meshtastic(meshPacketCache, nodeInfoUpdates, discordClient).handle(topic, message);
+        await new Meshtastic(meshPacketCache, discordClient).handle(topic, message);
       } else if (topic.includes('meshcore')) {
         if (config.content.mqtt.loggingEnabled) logRawPacket('meshcore', topic, message);
         const { Meshcore } = await import('./Meshcore');

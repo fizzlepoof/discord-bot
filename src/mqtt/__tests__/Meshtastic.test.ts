@@ -66,7 +66,7 @@ describe('Meshtastic', () => {
   beforeEach(() => {
     vi.clearAllMocks();
     packetCache = new MeshPacketCache();
-    meshtastic = new Meshtastic(packetCache, true);
+    meshtastic = new Meshtastic(packetCache);
     mockNodeFindFirst.mockResolvedValue({ hexId: 'aabbccdd' });
   });
 
@@ -170,15 +170,5 @@ describe('Meshtastic', () => {
       expect(mockUpdateNodeDB).toHaveBeenCalledWith('aabbccdd', 'My Node', { longName: 'My Node' }, 2);
     });
 
-    it('skips node info update when nodeInfoUpdates is disabled', async () => {
-      meshtastic = new Meshtastic(packetCache, false);
-      mockServiceEnvelopeDecode.mockReturnValue(
-        makeEnvelope({ decoded: { portnum: 4, payload: Buffer.from('user') } })
-      );
-
-      await meshtastic.handle('msh/US/2/e/test', Buffer.from('raw'));
-
-      expect(mockNodeUpdate).not.toHaveBeenCalled();
-    });
   });
 });

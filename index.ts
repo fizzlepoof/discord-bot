@@ -42,8 +42,6 @@ logger.init(INSTANCE_ID);
 const APP_VERSION = process.env.APP_VERSION ?? 'dev';
 logger.info(`Starting Mesh Logger (v${APP_VERSION})`);
 
-const NODE_INFO_UPDATES = true;
-// const NODE_INFO_UPDATES = process.env["NODE_INFO_UPDATES"] === "1";
 const RELOAD_COMMANDS = process.env["RELOAD_COMMANDS"] === "1";
 
 const __filename = fileURLToPath(import.meta.url);
@@ -384,7 +382,7 @@ client.once("ready", async () => {
   });
 
   mqttClient.on("message", async (topic, message) => {
-    await Platform.route(topic, message, meshPacketCache, NODE_INFO_UPDATES, client);
+    await Platform.route(topic, message, meshPacketCache, client);
   });
 });
 

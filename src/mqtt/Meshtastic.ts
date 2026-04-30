@@ -10,11 +10,8 @@ import { Message } from 'protobufjs';
 import { Client } from 'discord.js';
 
 export class Meshtastic extends Platform {
-  private nodeInfoUpdates: boolean;
-
-  constructor(meshPacketCache: MeshPacketCache, nodeInfoUpdates: boolean, discordClient?: Client) {
+  constructor(meshPacketCache: MeshPacketCache, discordClient?: Client) {
     super(meshPacketCache, discordClient);
-    this.nodeInfoUpdates = nodeInfoUpdates;
   }
 
   async handle(topic: string, message: Buffer): Promise<void> {
@@ -63,10 +60,6 @@ export class Meshtastic extends Platform {
       if (!position || (!position.latitudeI && !position.longitudeI)) return;
       await meshRedis.setLastPosition(from, position.latitudeI, position.longitudeI);
     } else if (portnum === 4) {
-      if (!this.nodeInfoUpdates) {
-        logger.info('Node info updates disabled');
-        return;
-      }
       const user = User.decode(envelope.packet.decoded.payload);
       await meshDB.client.node.update({
         data: { longName: user.longName },
