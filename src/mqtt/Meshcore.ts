@@ -119,9 +119,7 @@ export class Meshcore extends Platform {
     }
 
     const nodeName: string | null = payload.origin ?? null;
-    const timestamp = payload.timestamp
-      ? new Date(payload.timestamp).getTime() / 1000
-      : Date.now() / 1000;
+    const timestamp = Date.now() / 1000;
 
     logger.info(`[meshcore] advert public_key=${publicKey} name=${nodeName}`);
 
