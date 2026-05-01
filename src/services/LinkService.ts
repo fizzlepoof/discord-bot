@@ -1,5 +1,5 @@
-import { Node } from "generated/prisma/client";
-import { LinksModel } from "generated/prisma/models";
+import { Node } from "@/generated/prisma/client";
+import { LinksModel } from "@/generated/prisma/models";
 import meshDB from "MeshDB";
 
 export class LinkService {

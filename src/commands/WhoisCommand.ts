@@ -4,7 +4,7 @@ import { NodeSearchNodeResponse, NodeSearchResponse, searchNode } from "@/api/ma
 import meshDB from "@/MeshDB";
 import logger from "@/Logger";
 import { validateNodeId } from "@/NodeUtils";
-import { Node } from "generated/prisma/client";
+import { Node } from "@/generated/prisma/client";
 import config from "Config";
 import { NodeError } from "errors/NodeError";
 
