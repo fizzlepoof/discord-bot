@@ -22,6 +22,7 @@ export interface DiscordConfigInterface {
     nickname: string;
     clientId: string;
     guilds: GuildConfigMap[];
+    botOperators?: string[];
 }
 
 export interface MqttConfigInterface {
