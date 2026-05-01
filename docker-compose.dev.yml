@@ -1,0 +1,15 @@
+services:
+  bot:
+    container_name: discord-bot
+    image: ghcr.io/nashmesh/discord-bot:latest
+    volumes:
+      - prisma/:/app/prisma
+      - config.json:/app/config.json
+    environment:
+      - DATABASE_URL=${DATABASE_URL}
+    restart: always
+    networks:
+      - web
+networks:
+  web:
+    external: true

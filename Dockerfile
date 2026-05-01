@@ -9,9 +9,6 @@ RUN npm install
 
 COPY . .
 
-# RUN npx prisma generate
-# RUN npx migrate dev
-
 # RUN apt-get update -y && apt-get install -y openssl
 # RUN git clone https://github.com/meshtastic/protobufs.git src/protobufs
 
@@ -27,5 +24,5 @@ RUN npm install -g tsx
 
 COPY --from=builder /app /app
 
-CMD [ "tsx", "index.ts" ]
+CMD ["sh", "-c", "npx prisma migrate deploy && tsx index.ts"]
 

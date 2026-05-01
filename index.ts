@@ -26,8 +26,8 @@ import meshDB from "./src/MeshDB";
 import config from "./src/Config";
 import logger from "./src/Logger";
 import { CommandMessageType, CommandType, commands, messageCommands } from "./src/Commands";
-import { processTextMessage } from "./src/MessageUtils";
-import { Platform } from "./src/mqtt/Platform";
+import { Platform as MqttPlatform } from "./src/mqtt/Platform";
+import { Platform as MessagePlatform } from "./src/processor/Platform";
 import LinkCommandMessage from "./src/commands/message/LinkCommandMessage";
 import { DiscordError } from "errors/error";
 import { NodeError } from "errors/NodeError";
@@ -160,13 +160,15 @@ async function broadcastStatus(type: 'online' | 'offline'): Promise<void> {
 
 async function shutdown(): Promise<void> {
   logger.info('Shutting down...');
-  try {
-    await Promise.race([
-      broadcastStatus('offline'),
-      new Promise((resolve) => setTimeout(resolve, 5000)),
-    ]);
-  } catch (e) {
-    logger.error(e);
+  if (config.content.announceStatus !== false) {
+    try {
+      await Promise.race([
+        broadcastStatus('offline'),
+        new Promise((resolve) => setTimeout(resolve, 5000)),
+      ]);
+    } catch (e) {
+      logger.error(e);
+    }
   }
   process.exit(0);
 }
@@ -204,7 +206,9 @@ client.once("ready", async () => {
     return;
   }
 
-  await broadcastStatus('online');
+  if (config.content.announceStatus !== false) {
+    await broadcastStatus('online');
+  }
 
   // Connect to the MQTT broker.
   const mqttClient = mqtt.connect(config.content.mqtt.host ?? 'mqtt.tnmesh.org', {
@@ -351,7 +355,7 @@ client.once("ready", async () => {
 
         logger.info(`[packetProcessing] Sending to ${guild.name}`);
 
-        processTextMessage(packetGroup, client, guild, discordMessageIdCache);
+        MessagePlatform.route(packetGroup, client, guild, discordMessageIdCache);
       })
 
     });
@@ -382,7 +386,7 @@ client.once("ready", async () => {
   });
 
   mqttClient.on("message", async (topic, message) => {
-    await Platform.route(topic, message, meshPacketCache, client);
+    await MqttPlatform.route(topic, message, meshPacketCache, client);
   });
 });
 
