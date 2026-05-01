@@ -10,6 +10,7 @@ export interface ConfigInterface {
     meshcore: MeshcoreConfigInterface;
     redis: RedisConfigInterface;
     db: DBConfigInterface;
+    announceStatus?: boolean;
 }
 
 export interface DBConfigInterface {

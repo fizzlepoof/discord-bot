@@ -160,13 +160,15 @@ async function broadcastStatus(type: 'online' | 'offline'): Promise<void> {
 
 async function shutdown(): Promise<void> {
   logger.info('Shutting down...');
-  try {
-    await Promise.race([
-      broadcastStatus('offline'),
-      new Promise((resolve) => setTimeout(resolve, 5000)),
-    ]);
-  } catch (e) {
-    logger.error(e);
+  if (config.content.announceStatus !== false) {
+    try {
+      await Promise.race([
+        broadcastStatus('offline'),
+        new Promise((resolve) => setTimeout(resolve, 5000)),
+      ]);
+    } catch (e) {
+      logger.error(e);
+    }
   }
   process.exit(0);
 }
@@ -204,7 +206,9 @@ client.once("ready", async () => {
     return;
   }
 
-  await broadcastStatus('online');
+  if (config.content.announceStatus !== false) {
+    await broadcastStatus('online');
+  }
 
   // Connect to the MQTT broker.
   const mqttClient = mqtt.connect(config.content.mqtt.host ?? 'mqtt.tnmesh.org', {
