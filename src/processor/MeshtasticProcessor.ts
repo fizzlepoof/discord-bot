@@ -37,7 +37,7 @@ export class MeshtasticProcessor extends Platform {
       return;
     }
 
-    const topicsForGuild: [] = config.content?.discord.guilds[guild.id].topics ?? null;
+    const topicsForGuild: string[] | null = config.content?.discord.guilds[guild.id]?.topics ?? null;
     if (topicsForGuild === null) {
       logger.info('no topics for guild');
       return;

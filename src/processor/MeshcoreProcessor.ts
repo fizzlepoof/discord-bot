@@ -18,7 +18,7 @@ export class MeshcoreProcessor extends Platform {
     const packet = envelope.packet;
     const packetTopic = envelope.topic;
 
-    const topicsForGuild: [] = config.content?.discord.guilds[guild.id].topics ?? null;
+    const topicsForGuild: string[] | null = config.content?.discord.guilds[guild.id]?.topics ?? null;
     if (topicsForGuild === null) {
       logger.info('[meshcore] no topics for guild');
       return;
