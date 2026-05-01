@@ -6,24 +6,15 @@ services:
       context: .
       dockerfile: Dockerfile
     volumes:
-      - .:/app
+      - ./prisma:/app/prisma
+      - ./logs:/app/logs
+      - ./scripts:/app/scripts
+      - ./config.json:/app/config.json
     environment:
-      - REDIS_URL=${REDIS_URL}
-      - ENVIRONMENT=${ENVIRONMENT}
       - DATABASE_URL=${DATABASE_URL}
     restart: always
     networks:
       - web
-    develop:
-      watch:
-        - path: ./package.json
-          action: rebuild
-        - path: ./src
-          target: /app/src
-          action: sync
-        - path: ./tsconfig.json
-          target: /app/tsconfig.json
-          action: sync
 networks:
   web:
     external: true
