@@ -5,7 +5,7 @@ import logger from "@/Logger";
 import { DecodedPosition, decodedPositionToString, PacketGroup } from "@/MeshPacketCache";
 import { Position } from "..";
 import meshDB from "MeshDB";
-import { Flag, Node } from "generated/prisma/client";
+import { Flag, Node } from "@/generated/prisma/client";
 import { FlagRepository } from "@repositories/FlagRepository";
 import { FlagProperties, Flags } from "Flags";
 import config from "Config";

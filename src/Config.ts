@@ -17,11 +17,17 @@ export interface DBConfigInterface {
     path: string;
 }
 
+export interface DiscordFunctionsConfigInterface {
+    directMessageCommands?: boolean;
+}
+
 export interface DiscordConfigInterface {
     token: string;
     nickname: string;
     clientId: string;
     guilds: GuildConfigMap[];
+    botOperators?: string[];
+    functions?: DiscordFunctionsConfigInterface;
 }
 
 export interface MqttConfigInterface {
@@ -38,6 +44,7 @@ export interface MeshtasticConfigInterface {
 
 export interface MeshcoreConfigInterface {
     channels: Record<string, string>; // channel name -> 16-byte hex key
+    announceAdverts?: boolean;
 }
 
 export interface RedisConfigInterface {

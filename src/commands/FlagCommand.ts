@@ -1,7 +1,7 @@
 import { APIEmbedField, ChatInputCommandInteraction, MessageFlags } from "discord.js";
 import Command from "@commands/Command";
 import meshDB from "MeshDB";
-import { Flag, Node } from "generated/prisma/client";
+import { Flag, Node } from "@/generated/prisma/client";
 import { FlagProperties, Flags, FlagValue } from "Flags";
 import { FlagRepository } from "@repositories/FlagRepository";
 import { FlagError } from "@/commands/errors/FlagError";

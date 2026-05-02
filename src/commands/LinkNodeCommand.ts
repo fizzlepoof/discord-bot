@@ -3,7 +3,7 @@ import Command from "@/commands/Command";
 import logger from "@/Logger";
 import meshDB from "@/MeshDB";
 import { NodeError } from "errors/NodeError";
-import { Node } from "generated/prisma/client";
+import { Node } from "@/generated/prisma/client";
 import { nodeHex2id } from "NodeUtils";
 
 export default class LinkNodeCommand extends Command {

@@ -29,6 +29,7 @@ import { CommandMessageType, CommandType, commands, messageCommands } from "./sr
 import { Platform as MqttPlatform } from "./src/mqtt/Platform";
 import { Platform as MessagePlatform } from "./src/processor/Platform";
 import LinkCommandMessage from "./src/commands/message/LinkCommandMessage";
+import { loadOperatorCommand } from "./src/commands/operator/OperatorCommandLoader";
 import { DiscordError } from "errors/error";
 import { NodeError } from "errors/NodeError";
 import HelpCommand from "./src/commands/HelpCommand";
@@ -241,7 +242,29 @@ client.once("ready", async () => {
     const guild = message.guild;
 
     if (guild === null) {
-      logger.info(`Unhandled DM from ${message.author.globalName ?? 'Unknown User'}`)
+      if (!config.content.discord.functions?.directMessageCommands) {
+        logger.info(`Unhandled DM from ${message.author.globalName ?? 'Unknown User'}`);
+        return;
+      }
+
+      const operators: string[] = config.content.discord.botOperators ?? [];
+      if (!operators.includes(message.author.id)) {
+        logger.info(`Unhandled DM from ${message.author.globalName ?? 'Unknown User'}`);
+        return;
+      }
+
+      const parts = message.content.trim().split(/\s+/);
+      const commandName = parts[0].toLowerCase();
+      const args = parts.slice(1);
+
+      logger.info(`[operator] ${message.author.globalName ?? message.author.id} used ${commandName}`);
+      const command = await loadOperatorCommand(commandName);
+      if (command === null) {
+        await message.reply(`Unknown command: \`${commandName}\``);
+        return;
+      }
+
+      await command.handle(args, message);
       return;
     }
 

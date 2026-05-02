@@ -2,9 +2,6 @@ services:
   bot:
     container_name: discord-bot
     image: ghcr.io/nashmesh/discord-bot:latest
-    build:
-      context: .
-      dockerfile: Dockerfile
     volumes:
       - ./prisma:/app/prisma
       - ./logs:/app/logs

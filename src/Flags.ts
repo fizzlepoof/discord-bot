@@ -1,4 +1,4 @@
-import { Node } from "generated/prisma/client";
+import { Node } from "@/generated/prisma/client";
 import meshDB from "MeshDB";
 
 export type FlagValue = number | boolean | string;

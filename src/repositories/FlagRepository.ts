@@ -1,5 +1,5 @@
 import { FlagValue } from "Flags";
-import { Flag, Node } from "generated/prisma/client";
+import { Flag, Node } from "@/generated/prisma/client";
 import meshDB from "MeshDB";
 
 export class FlagRepository {
