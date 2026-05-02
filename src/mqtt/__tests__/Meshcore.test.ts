@@ -17,7 +17,7 @@ vi.mock('MeshDB', () => ({
 vi.mock('Config', () => ({
   default: {
     content: {
-      meshcore: { channels: { general: 'aabbccddeeff00112233445566778899' } },
+      meshcore: { channels: { general: 'aabbccddeeff00112233445566778899' }, announceAdverts: true },
       mqtt: { host: 'mqtt.test.local' },
     },
   },
