@@ -242,6 +242,11 @@ client.once("ready", async () => {
     const guild = message.guild;
 
     if (guild === null) {
+      if (!config.content.discord.functions?.directMessageCommands) {
+        logger.info(`Unhandled DM from ${message.author.globalName ?? 'Unknown User'}`);
+        return;
+      }
+
       const operators: string[] = config.content.discord.botOperators ?? [];
       if (!operators.includes(message.author.id)) {
         logger.info(`Unhandled DM from ${message.author.globalName ?? 'Unknown User'}`);

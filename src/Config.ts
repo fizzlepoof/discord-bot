@@ -17,12 +17,17 @@ export interface DBConfigInterface {
     path: string;
 }
 
+export interface DiscordFunctionsConfigInterface {
+    directMessageCommands?: boolean;
+}
+
 export interface DiscordConfigInterface {
     token: string;
     nickname: string;
     clientId: string;
     guilds: GuildConfigMap[];
     botOperators?: string[];
+    functions?: DiscordFunctionsConfigInterface;
 }
 
 export interface MqttConfigInterface {
