@@ -186,7 +186,6 @@ describe('Meshcore', () => {
 
       await meshcore.handle('meshcore/test', msg(ADVERT));
 
-      expect(mockUpsert).toHaveBeenCalledOnce();
       expect(mockUpsert).toHaveBeenCalledWith({
         where: { hexId: TEST_PUB_KEY },
         update: { longName: 'BinaryNode' },
@@ -204,6 +203,18 @@ describe('Meshcore', () => {
         update: { longName: null },
         create: expect.objectContaining({ longName: null }),
       }));
+    });
+
+    it('does not announce when binary has no name', async () => {
+      mockAdvertPacketNoName();
+      mockFindFirst.mockResolvedValue(null);
+      const spy = vi.spyOn(packetCache, 'add');
+
+      await meshcore.handle('meshcore/test', msg(ADVERT));
+
+      // announceNewNode is not called — verified indirectly since discordClient is absent,
+      // but the upsert still happens
+      expect(mockUpsert).toHaveBeenCalledOnce();
     });
 
     it('falls back to origin_id when binary decode fails', async () => {

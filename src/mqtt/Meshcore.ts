@@ -155,7 +155,7 @@ export class Meshcore extends Platform {
       create: { hexId: publicKey, longName: nodeName, platform: 'meshcore' },
     });
 
-    if (!existingNode && this.discordClient) {
+    if (!existingNode && nodeName && this.discordClient) {
       await MeshcoreProcessor.announceNewNode(this.discordClient, publicKey, nodeName, 0, timestamp);
     }
   }
