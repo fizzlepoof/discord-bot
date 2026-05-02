@@ -31,7 +31,10 @@ vi.mock('MeshDB', () => ({
 
 vi.mock('Config', () => ({
   default: {
-    content: { mqtt: { host: 'mqtt.test.local' } },
+    content: {
+      mqtt: { host: 'mqtt.test.local' },
+      meshcore: { channels: {}, announceAdverts: true },
+    },
     getGuilds: vi.fn().mockReturnValue([{ guildId: 'guild-123' }]),
     getDiscordChannelForMeshChannel: vi.fn().mockReturnValue('channel-456'),
   },
@@ -87,15 +90,14 @@ describe('Meshcore advert', () => {
     expect(where.hexId).toMatch(/^[0-9a-f]+$/);
   });
 
-  it('sends a Discord announcement embed when the node is seen for the first time', async () => {
+  it('does not send a Discord announcement when the advert has no parseable name', async () => {
+    // This real packet's binary is GRP_TXT format (firmware discrepancy), so
+    // parseAdvertName returns null — announcements are suppressed without a name.
     mockNodeFindFirst.mockResolvedValue(null);
 
     await meshcore.handle(TOPIC, msg());
 
-    expect(mockChannelSend).toHaveBeenCalledOnce();
-    expect(mockChannelSend).toHaveBeenCalledWith(expect.objectContaining({
-      embeds: expect.any(Array),
-    }));
+    expect(mockChannelSend).not.toHaveBeenCalled();
   });
 
   it('does not send a Discord announcement when the node already exists', async () => {
