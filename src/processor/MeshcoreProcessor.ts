@@ -83,12 +83,17 @@ export class MeshcoreProcessor extends Platform {
     });
 
     const observerValue = (() => {
-      const withUrls = observerLines.join('\n');
-      if (withUrls.length <= 1024) return withUrls;
-      return uniqueObservers.map((se, i) => {
-        const displayName = observerNodes[i]?.longName ?? se.gatewayId.slice(0, 4).toLowerCase();
-        return `${displayName} (${se.packet.rxSnr} / ${se.packet.rxRssi} dBm)`;
-      }).join('\n');
+      const lines: string[] = [];
+      for (let i = 0; i < observerLines.length; i++) {
+        const remaining = observerLines.length - i;
+        const suffix = remaining > 0 ? `\nand ${remaining} other observer${remaining === 1 ? '' : 's'}` : '';
+        const candidate = [...lines, observerLines[i]].join('\n');
+        if (candidate.length + suffix.length > 1024) {
+          return lines.join('\n') + `\nand ${remaining} other observer${remaining === 1 ? '' : 's'}`;
+        }
+        lines.push(observerLines[i]);
+      }
+      return lines.join('\n');
     })();
     const observerFields = observerValue ? [{
       name: 'Observers',
