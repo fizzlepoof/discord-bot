@@ -37,7 +37,7 @@ export class MeshcoreProcessor extends Platform {
     const rawText = packet.decoded.payload.toString();
     const colonIdx = rawText.indexOf(': ');
     const sender = colonIdx > 0 ? rawText.slice(0, colonIdx) : envelope.gatewayId;
-    const messageText = colonIdx > 0 ? rawText.slice(colonIdx + 2) : rawText;
+    const messageText = (colonIdx > 0 ? rawText.slice(colonIdx + 2) : rawText) || '​';
 
     const channelId = envelope.channelId;
     const discordChannel = fetchDiscordChannel(guild, config.getDiscordChannelForMeshChannel(guild.id, channelId));
@@ -82,9 +82,17 @@ export class MeshcoreProcessor extends Platform {
       return `[${displayName}](https://analyzer.nashme.sh/#/nodes/${se.gatewayId}) (${se.packet.rxSnr} / ${se.packet.rxRssi} dBm)`;
     });
 
-    const observerFields = observerLines.length > 0 ? [{
+    const observerValue = (() => {
+      const withUrls = observerLines.join('\n');
+      if (withUrls.length <= 1024) return withUrls;
+      return uniqueObservers.map((se, i) => {
+        const displayName = observerNodes[i]?.longName ?? se.gatewayId.slice(0, 4).toLowerCase();
+        return `${displayName} (${se.packet.rxSnr} / ${se.packet.rxRssi} dBm)`;
+      }).join('\n');
+    })();
+    const observerFields = observerValue ? [{
       name: 'Observers',
-      value: observerLines.join('\n'),
+      value: observerValue,
       inline: false,
     }] : [];
 
