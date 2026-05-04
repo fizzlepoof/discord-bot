@@ -38,6 +38,7 @@ function msg(payload: object): Buffer {
 const GRP_TXT = {
   type: 'PACKET', packet_type: '5', raw: 'deadbeef',
   origin: 'TestGateway', origin_id: 'aa11bb22cc33', SNR: '5.25', RSSI: '-90',
+  hash: 'abcd1234ef567890',
 };
 
 const ADVERT = {
@@ -60,7 +61,7 @@ describe('Meshcore', () => {
   describe('GRP_TXT', () => {
     it('adds envelope to packet cache when channel key matches', async () => {
       mockDecode.mockReturnValue({
-        messageHash: 'ABCD1234EFGH5678',
+        messageHash: 'abcd1234',
         pathLength: 2,
         path: ['aa11bb22'],
         payload: {
@@ -89,7 +90,7 @@ describe('Meshcore', () => {
 
     it('uses origin as sender when decrypted sender is absent', async () => {
       mockDecode.mockReturnValue({
-        messageHash: 'ABCD1234EFGH5678',
+        messageHash: 'abcd1234',
         pathLength: 1,
         path: ['aa11'],
         payload: {
@@ -110,7 +111,7 @@ describe('Meshcore', () => {
 
     it('uses path[0] as fromId when path is present', async () => {
       mockDecode.mockReturnValue({
-        messageHash: 'ABCD1234EFGH5678',
+        messageHash: 'abcd1234',
         pathLength: 1,
         path: ['aa11bb22'],
         payload: {
@@ -131,7 +132,7 @@ describe('Meshcore', () => {
 
     it('falls back to origin_id as fromId when path is empty', async () => {
       mockDecode.mockReturnValue({
-        messageHash: 'ABCD1234EFGH5678',
+        messageHash: 'abcd1234',
         pathLength: 0,
         path: null,
         payload: {
@@ -152,7 +153,7 @@ describe('Meshcore', () => {
 
     it('does not add to cache when no key matches', async () => {
       mockDecode.mockReturnValue({
-        messageHash: 'ABCD1234EFGH5678',
+        messageHash: 'abcd1234',
         pathLength: 0,
         path: null,
         payload: { decoded: { channelHash: 'ff' } },

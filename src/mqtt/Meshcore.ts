@@ -1,4 +1,3 @@
-import crypto from 'crypto';
 import { MeshCoreDecoder } from '@michaelhart/meshcore-decoder';
 import type { GroupTextPayload, AdvertPayload } from '@michaelhart/meshcore-decoder';
 import MeshPacketCache, { ServiceEnvelope as MeshServiceEnvelope } from '@/MeshPacketCache';
@@ -47,13 +46,7 @@ export class Meshcore extends Platform {
       if (!grpText?.decrypted) continue;
 
       const { timestamp: plaintextTimestamp, sender, message: messageText } = grpText.decrypted;
-      const rawBytes = Buffer.from(payload.raw, 'hex');
-      const payloadBytes = Buffer.from(packet.payload.raw, 'hex');
-      const contentHash = crypto.createHash('sha256')
-        .update(Buffer.concat([rawBytes.slice(0, 1), payloadBytes]))
-        .digest('hex')
-        .slice(0, 16)
-        .toUpperCase();
+      const contentHash = (payload.hash as string).toLowerCase();
       const hopCount = packet.pathLength;
       const senderName = sender ?? payload.origin;
 
