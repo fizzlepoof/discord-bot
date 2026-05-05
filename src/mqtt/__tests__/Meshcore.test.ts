@@ -151,6 +151,14 @@ describe('Meshcore', () => {
       expect(envelope.packet.from).toBe(parseInt('aa11bb22', 16));
     });
 
+    it('does not add to cache when direction is tx', async () => {
+      const spy = vi.spyOn(packetCache, 'add');
+      await meshcore.handle('meshcore/test', msg({ ...GRP_TXT, direction: 'tx' }));
+
+      expect(spy).not.toHaveBeenCalled();
+      expect(mockDecode).not.toHaveBeenCalled();
+    });
+
     it('does not add to cache when no key matches', async () => {
       mockDecode.mockReturnValue({
         messageHash: 'abcd1234',

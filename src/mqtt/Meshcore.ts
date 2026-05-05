@@ -30,6 +30,8 @@ export class Meshcore extends Platform {
   }
 
   private async handleGroupText(topic: string, payload: any): Promise<void> {
+    if (payload.direction === 'tx') return;
+
     const channelKeys: Record<string, string> = config.content.meshcore?.channels ?? {};
     let decoded = false;
 
