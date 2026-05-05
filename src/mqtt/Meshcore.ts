@@ -46,7 +46,7 @@ export class Meshcore extends Platform {
       if (!grpText?.decrypted) continue;
 
       const { timestamp: plaintextTimestamp, sender, message: messageText } = grpText.decrypted;
-      const contentHash = (payload.hash ?? packet.messageHash).toLowerCase();
+      const contentHash = (payload.hash as string).toLowerCase();
       const hopCount = packet.pathLength;
       const senderName = sender ?? payload.origin;
 
