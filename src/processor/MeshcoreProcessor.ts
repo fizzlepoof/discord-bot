@@ -1,4 +1,5 @@
 import meshDB from 'MeshDB';
+import meshRedis from '@/MeshRedis';
 import logger from '@/Logger';
 import { PacketGroup } from '@/MeshPacketCache';
 import { Client, Guild, EmbedBuilder, GuildMember, User as DiscordUser, userMention } from 'discord.js';
@@ -6,6 +7,8 @@ import config from 'Config';
 import { fetchDiscordChannel } from 'DiscordUtils';
 import { Platform } from '@/processor/Platform';
 import FifoCache from '@/FifoCache';
+import { FlagRepository } from '@repositories/FlagRepository';
+import { Flags } from 'Flags';
 
 export class MeshcoreProcessor extends Platform {
   async process(
@@ -49,10 +52,22 @@ export class MeshcoreProcessor extends Platform {
 
     let ownerField: { name: string; value: string; inline: boolean } | null = null;
     let avatarUrl: string | null = null;
+    let mapImageUrl: string | null = null;
 
     const senderNode = await meshDB.client.node.findFirst({
       where: { longName: sender, platform: 'meshcore' },
     });
+
+    if (senderNode) {
+      const rawPosition = await meshRedis.getLastPosition(senderNode.hexId);
+      if (typeof rawPosition === 'string') {
+        const pos = JSON.parse(rawPosition);
+        const showPosition = await MeshcoreProcessor.canShowPosition(senderNode);
+        if (showPosition) {
+          mapImageUrl = `https://api.smerty.org/api/v1/maps/static?lat=${pos.latitude / 1e7}&lon=${pos.longitude / 1e7}&width=400&height=100&zoom=12`;
+        }
+      }
+    }
 
     if (senderNode?.discordId) {
       try {
@@ -132,6 +147,10 @@ export class MeshcoreProcessor extends Platform {
       .setTimestamp(new Date(packet.rxTime * 1000))
       .setFooter({ text: `#${channelId}` });
 
+    if (mapImageUrl) {
+      embed.setImage(mapImageUrl);
+    }
+
     if (discordMessageIdCache.exists(packet.id.toString())) {
       logger.info('[meshcore] updating message: ' + packet.id.toString());
       const discordMessageId = discordMessageIdCache.get(packet.id.toString());
@@ -177,6 +196,14 @@ export class MeshcoreProcessor extends Platform {
         logger.error(`[meshcore] failed to announce new node: ${e instanceof Error ? e.stack : e}`);
       }
     }
+  }
+
+  private static async canShowPosition(node: import('@/generated/prisma/client').Node): Promise<boolean> {
+    const flag = await FlagRepository.getFlag(node, Flags.SHOW_POSITION.key);
+    if (!flag) {
+      return Flags.SHOW_POSITION.default as boolean ?? false;
+    }
+    return typeof flag.value === 'boolean' ? flag.value : false;
   }
 
   private static async resolvePathHashes(hashes: string[]): Promise<string[]> {
