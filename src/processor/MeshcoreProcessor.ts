@@ -121,7 +121,7 @@ export class MeshcoreProcessor extends Platform {
       .reduce((best, p) => p.length > best.length ? p : best, []);
     const resolvedPath = await MeshcoreProcessor.resolvePathHashes(longestPath);
     const pathField = resolvedPath.length > 0 ? [{
-      name: 'Path',
+      name: 'Longest Observed Path',
       value: resolvedPath.map(h => `\`${h}\``).join(' → '),
       inline: false,
     }] : [];
