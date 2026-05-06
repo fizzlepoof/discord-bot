@@ -327,7 +327,7 @@ class MeshRedis {
     }
   }
 
-  async setLastPosition(hexNodeId: string, latitude: number, longitude: number) {
+  async setLastPosition(hexNodeId: string, latitude: number, longitude: number, expirationSeconds: number = 60 * 30) {
     try {
       hexNodeId = validateNodeId(hexNodeId);
 
@@ -343,7 +343,7 @@ class MeshRedis {
             longitude: longitude
           }
         ), {
-          EX: 60 * 30 // 30 minute expiration
+          EX: expirationSeconds
         }
       );
     } catch (err) {

@@ -3,6 +3,7 @@ import { GroupTextPayload, AdvertPayload, PayloadType } from '@michaelhart/meshc
 import MeshPacketCache, { ServiceEnvelope as MeshServiceEnvelope } from '@/MeshPacketCache';
 import { Platform } from '@/mqtt/Platform';
 import meshDB from 'MeshDB';
+import meshRedis from '@/MeshRedis';
 import config from 'Config';
 import logger from '@/Logger';
 import { MeshcoreProcessor } from '@/processor/MeshcoreProcessor';
@@ -126,11 +127,18 @@ export class Meshcore extends Platform {
   private async handleAdvert(payload: any): Promise<void> {
     let publicKey: string;
     let nodeName: string | null = null;
+    let locationLat: number | null = null;
+    let locationLon: number | null = null;
     try {
       const packet = MeshCoreDecoder.decode(payload.raw);
       if (packet.payload.raw.length < 64) throw new Error('advert payload too short');
       publicKey = packet.payload.raw.slice(0, 64).toLowerCase();
       nodeName = Meshcore.parseAdvertName(packet.payload.raw);
+      const appData = (packet.payload.decoded as any)?.appData;
+      if (appData?.hasLocation && appData.location) {
+        locationLat = appData.location.latitude;
+        locationLon = appData.location.longitude;
+      }
     } catch {
       if (!payload.origin_id) {
         logger.warn('[meshcore] advert: binary decode failed and no origin_id fallback');
@@ -139,6 +147,11 @@ export class Meshcore extends Platform {
       publicKey = payload.origin_id.toLowerCase();
     }
     const timestamp = Date.now() / 1000;
+
+    if (locationLat !== null && locationLon !== null) {
+      await meshRedis.setLastPosition(publicKey, locationLat * 1e7, locationLon * 1e7, 60 * 60 * 24);
+      logger.info(`[meshcore] advert position stored for ${publicKey}: ${locationLat}, ${locationLon}`);
+    }
 
     logger.info(`[meshcore] advert public_key=${publicKey} name=${nodeName}`);
 
