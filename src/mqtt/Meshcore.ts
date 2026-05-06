@@ -1,5 +1,5 @@
 import { MeshCoreDecoder } from '@michaelhart/meshcore-decoder';
-import type { GroupTextPayload, AdvertPayload } from '@michaelhart/meshcore-decoder';
+import { GroupTextPayload, AdvertPayload, PayloadType } from '@michaelhart/meshcore-decoder';
 import MeshPacketCache, { ServiceEnvelope as MeshServiceEnvelope } from '@/MeshPacketCache';
 import { Platform } from '@/mqtt/Platform';
 import meshDB from 'MeshDB';
@@ -20,9 +20,9 @@ export class Meshcore extends Platform {
 
     const packetType = parseInt(payload.packet_type, 10);
     // if (payload.type === 'PACKET' && (packetType === PAYLOAD_TYPE_ACK || packetType === PAYLOAD_TYPE_GRP_TXT)) {
-    if (payload.type === 'PACKET' && packetType === PAYLOAD_TYPE_GRP_TXT) {
+    if (payload.type === 'PACKET' && packetType === PayloadType.GroupText) {
       await this.handleGroupText(topic, payload);
-    } else if (payload.type === 'PACKET' && packetType === PAYLOAD_TYPE_ADVERT) {
+    } else if (payload.type === 'PACKET' && packetType === PayloadType.Advert) {
       await this.handleAdvert(payload);
     } else if (topic.endsWith('/status') && payload.origin_id) {
       await this.handleStatus(payload);
