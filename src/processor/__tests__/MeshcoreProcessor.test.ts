@@ -186,7 +186,7 @@ describe('MeshcoreProcessor', () => {
     await processor.process(makeGroup([envelope]), mockClient as any, mockGuild as any, cache);
 
     const [{ embeds }] = mockSend.mock.calls[0];
-    const pathField = embeds[0].data.fields.find((f: any) => f.name === 'Path');
+    const pathField = embeds[0].data.fields.find((f: any) => f.name === 'Longest Observed Path');
     expect(pathField).toBeDefined();
     expect(pathField.value).toContain('Christian Repeater');
   });
