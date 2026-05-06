@@ -3,9 +3,11 @@ import { MeshcoreProcessor } from '@/processor/MeshcoreProcessor';
 import FifoCache from '@/FifoCache';
 import type { ServiceEnvelope, PacketGroup } from '@/MeshPacketCache';
 
-// Real-world gateway IDs from logs/meshcore.log
+// Real-world gateway IDs from logs/meshcore.log — all observed packet E9C88968B01D4B72
 const GATEWAY_A = 'aaa87ff0094cbe3f6fe70fd4809f7142078db270294c840f3894a36c83490058'; // Max MQTT Observer 2
 const GATEWAY_B = '28d0114f5f2dc5bc8d517feb9c7ce997ec3f5dcab9faee2fe5b69e5ae2909b1d'; // Music Mountain V2
+const GATEWAY_C = 'f82bafd41021f4cecbb8baba3afc1cec27f093209d5b6100385a45cea83a1ca7'; // SkubObserver-NashMe.sh
+const GATEWAY_D = 'd3c0de0381e53dd6695501bb92a4d55ae98b4adceba9f169ea562a60400aae97'; // Hermitage Observer
 const CONTENT_HASH = 'e9c88968b01d4b72'; // real packet hash from log
 const GUILD_ID = 'guild-1';
 const DISCORD_CHANNEL_ID = 'discord-channel-999';
@@ -187,5 +189,81 @@ describe('MeshcoreProcessor', () => {
     const pathField = embeds[0].data.fields.find((f: any) => f.name === 'Path');
     expect(pathField).toBeDefined();
     expect(pathField.value).toContain('Christian Repeater');
+  });
+
+  // Real packet E9C88968B01D4B72 was heard by 9 reports across 4 unique gateways.
+  // Each new report dirties the group → processor is called again → embed is edited.
+  describe('sequential multi-observer edit flow (real packet E9C88968)', () => {
+    // Real SNR/RSSI values from meshcore.log
+    const reports = [
+      { gatewayId: GATEWAY_A, rxSnr: 10.2,  rxRssi: -50  }, // 21:44:07
+      { gatewayId: GATEWAY_B, rxSnr: 11.0,  rxRssi: -30  }, // 21:44:08
+      { gatewayId: GATEWAY_A, rxSnr: 12.2,  rxRssi: -20  }, // 21:44:08 (same gateway, second report)
+      { gatewayId: GATEWAY_B, rxSnr: -3.0,  rxRssi: -111 }, // 21:44:09
+      { gatewayId: GATEWAY_A, rxSnr: -1.8,  rxRssi: -96  }, // 21:44:09
+      { gatewayId: GATEWAY_C, rxSnr: 12.0,  rxRssi: -26  }, // 21:44:09
+      { gatewayId: GATEWAY_D, rxSnr: -0.5,  rxRssi: -95  }, // 21:44:10
+      { gatewayId: GATEWAY_B, rxSnr: -6.0,  rxRssi: -112 }, // 21:44:12
+      { gatewayId: GATEWAY_D, rxSnr: 12.2,  rxRssi: 0    }, // 21:44:13
+    ];
+
+    function makeGroupFromReports(count: number): PacketGroup {
+      const envelopes = reports.slice(0, count).map(({ gatewayId, rxSnr, rxRssi }) =>
+        makeEnvelope({
+          gatewayId,
+          topic: `meshcore/BNA/${gatewayId.toUpperCase()}/packets`,
+          packet: { ...makeEnvelope().packet, rxSnr, rxRssi },
+        })
+      );
+      return makeGroup(envelopes);
+    }
+
+    it('sends on first report, then edits on every subsequent report', async () => {
+      mockSend.mockResolvedValue({ id: 'discord-msg-111' });
+      mockFetch.mockResolvedValue({ edit: mockEdit });
+
+      // First report → send
+      await processor.process(makeGroupFromReports(1), mockClient as any, mockGuild as any, cache);
+      expect(mockSend).toHaveBeenCalledTimes(1);
+      expect(mockEdit).toHaveBeenCalledTimes(0);
+
+      // Reports 2–9 → edit each time
+      for (let i = 2; i <= reports.length; i++) {
+        await processor.process(makeGroupFromReports(i), mockClient as any, mockGuild as any, cache);
+      }
+
+      expect(mockSend).toHaveBeenCalledTimes(1);
+      expect(mockEdit).toHaveBeenCalledTimes(reports.length - 1);
+    });
+
+    it('deduplicates observers — 9 reports from 4 gateways shows 4 unique observers', async () => {
+      await processor.process(makeGroupFromReports(reports.length), mockClient as any, mockGuild as any, cache);
+
+      const [{ embeds }] = mockSend.mock.calls[0];
+      const observerCountField = embeds[0].data.fields.find((f: any) => f.name === 'Observer Count');
+      expect(observerCountField?.value).toBe('4');
+    });
+
+    it('observer count field increments as new unique gateways report in', async () => {
+      mockSend.mockResolvedValue({ id: 'discord-msg-111' });
+      mockFetch.mockResolvedValue({ edit: mockEdit });
+
+      const expectedCounts = [1, 2, 2, 2, 2, 3, 4, 4, 4]; // unique gateways after each report
+
+      for (let i = 1; i <= reports.length; i++) {
+        vi.clearAllMocks();
+        mockFetchDiscordChannel.mockReturnValue({ send: mockSend, messages: { fetch: mockFetch } });
+        mockSend.mockResolvedValue({ id: 'discord-msg-111' });
+        mockFetch.mockResolvedValue({ edit: mockEdit });
+        cache.set((0xe9c88968).toString(), 'discord-msg-111'); // keep cache warm
+
+        await processor.process(makeGroupFromReports(i), mockClient as any, mockGuild as any, cache);
+
+        const embedCall = mockEdit.mock.calls[0] ?? mockSend.mock.calls[0];
+        const embeds = embedCall[0].embeds;
+        const countField = embeds[0].data.fields.find((f: any) => f.name === 'Observer Count');
+        expect(countField?.value, `after report ${i}`).toBe(String(expectedCounts[i - 1]));
+      }
+    });
   });
 });
