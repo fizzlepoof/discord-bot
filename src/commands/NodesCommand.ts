@@ -49,9 +49,13 @@ export default class NodesCommand extends Command {
         const mallaUrl = config.getMallaURL(interaction.guildId);
         const fields = [] as APIEmbedField[];
         nodes.forEach(node => {
+            const isMeshcore = node.platform === 'meshcore';
+            const link = isMeshcore
+                ? `[View on Analyzer](https://analyzer.nashme.sh/#/nodes/${node.hexId})`
+                : `[View on Malla](https://${mallaUrl}/node/${nodeHex2id(node.hexId)})`;
             fields.push({
-                name: `[!${node.hexId}] ${node.longName ?? 'Unknown'}`,
-                value: `[View on Malla](https://${mallaUrl}/node/${nodeHex2id(node.hexId)})`
+                name: `[\`!${node.hexId}\`] ${node.longName ?? 'Unknown'}`,
+                value: link,
             })
         });
 

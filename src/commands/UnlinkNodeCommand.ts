@@ -21,6 +21,10 @@ export default class UnlinkNodeCommand extends Command {
                 name: 'Example',
                 value: '`/unlinknode 677d3afe`'
             },
+            {
+                name: 'Example for Meshcore',
+                value: '`/linknode 3166fb1657f2d94d6a63ccd7277d69ac95f7b6ebc18f8f9771156e5d9cc0e688`'
+            },
         ];
     }
 
