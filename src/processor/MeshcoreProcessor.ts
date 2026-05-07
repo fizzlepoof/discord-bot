@@ -129,9 +129,9 @@ export class MeshcoreProcessor extends Platform {
       inline: false,
     }] : [];
 
-    const authorOptions: { name: string; url: string; iconURL?: string } = {
+    const authorOptions: { name: string; url?: string; iconURL?: string } = {
       name: sender,
-      url: `https://analyzer.nashme.sh/#/nodes/${envelope.gatewayId}`,
+      ...(senderNode ? { url: `https://analyzer.nashme.sh/#/nodes/${senderNode.hexId}` } : {}),
     };
     if (avatarUrl) {
       authorOptions.iconURL = avatarUrl;
