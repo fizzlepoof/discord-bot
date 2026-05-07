@@ -40,6 +40,7 @@ export class MeshcoreProcessor extends Platform {
     const rawText = packet.decoded.payload.toString();
     const colonIdx = rawText.indexOf(': ');
     const sender = colonIdx > 0 ? rawText.slice(0, colonIdx) : envelope.gatewayId;
+
     const messageText = (colonIdx > 0 ? rawText.slice(colonIdx + 2) : rawText) || '​';
 
     const channelId = envelope.channelId;
@@ -60,10 +61,12 @@ export class MeshcoreProcessor extends Platform {
 
     if (senderNode) {
       const rawPosition = await meshRedis.getLastPosition(senderNode.hexId);
+      logger.info(`rawPosition: ${rawPosition}`);
       if (typeof rawPosition === 'string') {
         const pos = JSON.parse(rawPosition);
         const showPosition = await MeshcoreProcessor.canShowPosition(senderNode);
         mapImageUrl = `https://api.smerty.org/api/v1/maps/static?lat=${pos.latitude / 1e7}&lon=${pos.longitude / 1e7}&width=400&height=100&zoom=12`;
+        logger.info(`mapImageUrl: ${mapImageUrl}`);
         if (showPosition) {
         }
       }
@@ -152,12 +155,12 @@ export class MeshcoreProcessor extends Platform {
     }
 
     if (discordMessageIdCache.exists(packet.id.toString())) {
-      logger.info('[meshcore] updating message: ' + packet.id.toString());
+      // logger.info('[meshcore] updating message: ' + packet.id.toString());
       const discordMessageId = discordMessageIdCache.get(packet.id.toString());
       const originalMessage = await discordChannel.messages.fetch(discordMessageId);
       await originalMessage.edit({ embeds: [embed] });
     } else {
-      logger.info('[meshcore] sending message: ' + packet.id.toString());
+      // logger.info('[meshcore] sending message: ' + packet.id.toString());
       const discordMessage = await discordChannel.send({ embeds: [embed] });
       discordMessageIdCache.set(packet.id.toString(), discordMessage.id);
     }
