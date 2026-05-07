@@ -152,7 +152,7 @@ export class Meshcore extends Platform {
 
     if (locationLat !== null && locationLon !== null) {
       await meshRedis.setLastPosition(publicKey, locationLat * 1e7, locationLon * 1e7, 60 * 60 * 24);
-      logger.info(`[meshcore] advert position stored for ${publicKey}: ${locationLat}, ${locationLon}`);
+      logger.info(`[meshcore] advert position stored for ${nodeName} (${publicKey}): ${locationLat}, ${locationLon}`);
     }
 
     logger.info(`[meshcore] advert public_key=${publicKey} name=${nodeName}`);
