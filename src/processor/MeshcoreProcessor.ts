@@ -43,7 +43,7 @@ export class MeshcoreProcessor extends Platform {
     const messageText = (colonIdx > 0 ? rawText.slice(colonIdx + 2) : rawText) || '​';
 
     const channelId = envelope.channelId;
-    const discordChannel = fetchDiscordChannel(guild, config.getDiscordChannelForMeshChannel(guild.id, channelId));
+    const discordChannel = fetchDiscordChannel(guild, config.getDiscordChannelForMeshChannel(guild.id, channelId, 'meshcore'));
 
     if (discordChannel === null) {
       logger.warn(`[meshcore] no discord channel found for channelId: ${channelId}`);
@@ -63,8 +63,8 @@ export class MeshcoreProcessor extends Platform {
       if (typeof rawPosition === 'string') {
         const pos = JSON.parse(rawPosition);
         const showPosition = await MeshcoreProcessor.canShowPosition(senderNode);
+        mapImageUrl = `https://api.smerty.org/api/v1/maps/static?lat=${pos.latitude / 1e7}&lon=${pos.longitude / 1e7}&width=400&height=100&zoom=12`;
         if (showPosition) {
-          mapImageUrl = `https://api.smerty.org/api/v1/maps/static?lat=${pos.latitude / 1e7}&lon=${pos.longitude / 1e7}&width=400&height=100&zoom=12`;
         }
       }
     }
@@ -183,7 +183,7 @@ export class MeshcoreProcessor extends Platform {
       .setColor(0x00b0f4);
 
     for (const guildConfig of config.getGuilds()) {
-      const channelId = config.getDiscordChannelForMeshChannel(guildConfig.guildId, 'public');
+      const channelId = config.getDiscordChannelForMeshChannel(guildConfig.guildId, 'public', 'meshcore');
       if (!channelId) continue;
       const guild = client.guilds.cache.get(guildConfig.guildId);
       if (!guild) continue;

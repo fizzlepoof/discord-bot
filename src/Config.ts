@@ -55,13 +55,18 @@ export interface GuildConfigMap {
     [guildId: string]: GuildConfigInterface;
 }
 
+export interface GuildChannelsConfigInterface {
+    meshtastic?: Record<string, string>;
+    meshcore?: Record<string, string>;
+}
+
 export interface GuildConfigInterface {
     guildId: string;
     nickname: string;
     avatarUrl: string;
     topics: string[];
     malla: string;
-    channels: string[];
+    channels: GuildChannelsConfigInterface;
     homeChannel?: string;
 }
 
@@ -102,14 +107,9 @@ class Config {
         return this.content.discord.guilds[guildId].malla;
     }
 
-    public getDiscordChannelForMeshChannel(guildId: string, channelName: string) {
-        const channelId = this.content?.discord.guilds[guildId].channels[channelName];
-
-        if (channelId === undefined) {
-            return this.content?.discord.guilds[guildId].channels['default'];
-        }
-
-        return channelId;
+    public getDiscordChannelForMeshChannel(guildId: string, channelName: string, platform: 'meshtastic' | 'meshcore' = 'meshtastic') {
+        const platformChannels = this.content?.discord.guilds[guildId].channels[platform] ?? {};
+        return platformChannels[channelName] ?? platformChannels['default'];
     }
 
     public hasGuild(guildId: string) {
