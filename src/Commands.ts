@@ -63,7 +63,7 @@ export const commands: CommandType[] = [
       {
         name: "nodeid",
         type: ApplicationCommandOptionType.String,
-        description: "Node ID must be hex-formatted. ex: `677d3afe`",
+        description: "Meshtastic: 8-char hex (677d3afe) or Meshcore: 64-char public key",
         required: true,
       },
     ],
@@ -76,7 +76,7 @@ export const commands: CommandType[] = [
       {
         name: "nodeid",
         type: ApplicationCommandOptionType.String,
-        description: "Node ID must be hex-formatted. ex: `677d3afe`",
+        description: "Meshtastic: 8-char hex (677d3afe) or Meshcore: 64-char public key",
         required: true,
       },
     ],
@@ -115,7 +115,7 @@ export const commands: CommandType[] = [
       {
         name: "nodeid",
         type: ApplicationCommandOptionType.String,
-        description: "The hex or integer node ID to manage flags for",
+        description: "Meshtastic: 8-char hex (677d3afe) or Meshcore: 64-char public key",
         required: true,
       },
       {
