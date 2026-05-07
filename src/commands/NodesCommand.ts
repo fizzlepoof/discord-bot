@@ -36,36 +36,40 @@ export default class NodesCommand extends Command {
             userArg = interaction.user;
         }
 
-        meshDB.client.node.findMany({
+        const nodes = await meshDB.client.node.findMany({
             where: {
                 discordId: userArg.id
             }
-        }).then((nodes) => {
-            if (nodes.length === 0) {
-                throw new NodeError({name: 'USER_HAS_NO_NODES'});
-            }
+        });
 
-            const mallaUrl = config.getMallaURL(interaction.guildId);
-            const fields = [] as APIEmbedField[];
-            nodes.forEach(node => {
-                fields.push({
-                    name: `[!${node.hexId}] ${node.longName ?? 'Unknown'}`,
-                    value: `[View on Malla](https://${mallaUrl}/node/${nodeHex2id(node.hexId)})`
-                })
-            });
+        if (nodes.length === 0) {
+            throw new NodeError({name: 'USER_HAS_NO_NODES'});
+        }
 
-            const authorOptions: EmbedAuthorOptions = {
-                name: userArg.displayName,
-                iconURL: userArg.displayAvatarURL().toString()
-            };
+        const mallaUrl = config.getMallaURL(interaction.guildId);
+        const fields = [] as APIEmbedField[];
+        nodes.forEach(node => {
+            const isMeshcore = node.platform === 'meshcore';
+            const link = isMeshcore
+                ? `[View on Analyzer](https://analyzer.nashme.sh/#/nodes/${node.hexId})`
+                : `[View on Malla](https://${mallaUrl}/node/${nodeHex2id(node.hexId)})`;
+            fields.push({
+                name: `[\`!${node.hexId}\`] ${node.longName ?? 'Unknown'}`,
+                value: link,
+            })
+        });
 
-            const pagination = new Pagination(interaction);
-            pagination.setFields(fields);
-            pagination.setTitle('Linked Nodes')
-            pagination.setAuthor(authorOptions)
-            pagination.setEphemeral(true);
-            pagination.paginateFields();
-            pagination.render();
-        })
+        const authorOptions: EmbedAuthorOptions = {
+            name: userArg.displayName,
+            iconURL: userArg.displayAvatarURL().toString()
+        };
+
+        const pagination = new Pagination(interaction);
+        pagination.setFields(fields);
+        pagination.setTitle('Linked Nodes')
+        pagination.setAuthor(authorOptions)
+        pagination.setEphemeral(true);
+        pagination.paginateFields();
+        pagination.render();
     }
 }

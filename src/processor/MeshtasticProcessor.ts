@@ -72,7 +72,7 @@ export class MeshtasticProcessor extends Platform {
     const channelId = packetGroup.serviceEnvelopes[0].channelId;
     const content = await createDiscordMessage(packetGroup, text, balloonNode, client, guild, channelId);
 
-    const discordChannel = fetchDiscordChannel(guild, config.getDiscordChannelForMeshChannel(guild.id, channelId));
+    const discordChannel = fetchDiscordChannel(guild, config.getDiscordChannelForMeshChannel(guild.id, channelId, 'meshtastic'));
 
     if (discordChannel === null) {
       logger.warn('No discord channel found for channelId: ' + packetGroup.serviceEnvelopes[0].channelId);

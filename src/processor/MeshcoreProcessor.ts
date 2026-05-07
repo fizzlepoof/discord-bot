@@ -9,6 +9,7 @@ import { Platform } from '@/processor/Platform';
 import FifoCache from '@/FifoCache';
 import { FlagRepository } from '@repositories/FlagRepository';
 import { Flags } from 'Flags';
+import { Node } from '@/generated/prisma/client'
 
 export class MeshcoreProcessor extends Platform {
   async process(
@@ -40,10 +41,11 @@ export class MeshcoreProcessor extends Platform {
     const rawText = packet.decoded.payload.toString();
     const colonIdx = rawText.indexOf(': ');
     const sender = colonIdx > 0 ? rawText.slice(0, colonIdx) : envelope.gatewayId;
+
     const messageText = (colonIdx > 0 ? rawText.slice(colonIdx + 2) : rawText) || '​';
 
     const channelId = envelope.channelId;
-    const discordChannel = fetchDiscordChannel(guild, config.getDiscordChannelForMeshChannel(guild.id, channelId));
+    const discordChannel = fetchDiscordChannel(guild, config.getDiscordChannelForMeshChannel(guild.id, channelId, 'meshcore'));
 
     if (discordChannel === null) {
       logger.warn(`[meshcore] no discord channel found for channelId: ${channelId}`);
@@ -63,6 +65,7 @@ export class MeshcoreProcessor extends Platform {
       if (typeof rawPosition === 'string') {
         const pos = JSON.parse(rawPosition);
         const showPosition = await MeshcoreProcessor.canShowPosition(senderNode);
+
         if (showPosition) {
           mapImageUrl = `https://api.smerty.org/api/v1/maps/static?lat=${pos.latitude / 1e7}&lon=${pos.longitude / 1e7}&width=400&height=100&zoom=12`;
         }
@@ -126,9 +129,9 @@ export class MeshcoreProcessor extends Platform {
       inline: false,
     }] : [];
 
-    const authorOptions: { name: string; url: string; iconURL?: string } = {
+    const authorOptions: { name: string; url?: string; iconURL?: string } = {
       name: sender,
-      url: `https://analyzer.nashme.sh/#/nodes/${envelope.gatewayId}`,
+      ...(senderNode ? { url: `https://analyzer.nashme.sh/#/nodes/${senderNode.hexId}` } : {}),
     };
     if (avatarUrl) {
       authorOptions.iconURL = avatarUrl;
@@ -152,12 +155,12 @@ export class MeshcoreProcessor extends Platform {
     }
 
     if (discordMessageIdCache.exists(packet.id.toString())) {
-      logger.info('[meshcore] updating message: ' + packet.id.toString());
+      // logger.info('[meshcore] updating message: ' + packet.id.toString());
       const discordMessageId = discordMessageIdCache.get(packet.id.toString());
       const originalMessage = await discordChannel.messages.fetch(discordMessageId);
       await originalMessage.edit({ embeds: [embed] });
     } else {
-      logger.info('[meshcore] sending message: ' + packet.id.toString());
+      // logger.info('[meshcore] sending message: ' + packet.id.toString());
       const discordMessage = await discordChannel.send({ embeds: [embed] });
       discordMessageIdCache.set(packet.id.toString(), discordMessage.id);
     }
@@ -183,7 +186,7 @@ export class MeshcoreProcessor extends Platform {
       .setColor(0x00b0f4);
 
     for (const guildConfig of config.getGuilds()) {
-      const channelId = config.getDiscordChannelForMeshChannel(guildConfig.guildId, 'public');
+      const channelId = config.getDiscordChannelForMeshChannel(guildConfig.guildId, 'public', 'meshcore');
       if (!channelId) continue;
       const guild = client.guilds.cache.get(guildConfig.guildId);
       if (!guild) continue;
@@ -198,7 +201,7 @@ export class MeshcoreProcessor extends Platform {
     }
   }
 
-  private static async canShowPosition(node: import('@/generated/prisma/client').Node): Promise<boolean> {
+  private static async canShowPosition(node: Node): Promise<boolean> {
     const flag = await FlagRepository.getFlag(node, Flags.SHOW_POSITION.key);
     if (!flag) {
       return Flags.SHOW_POSITION.default as boolean ?? false;

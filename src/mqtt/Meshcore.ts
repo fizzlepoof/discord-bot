@@ -17,7 +17,9 @@ export class Meshcore extends Platform {
 
   async handle(topic: string, message: Buffer): Promise<void> {
     const payload = JSON.parse(message.toString());
-    logger.info(`[meshcore] raw: ${JSON.stringify(payload)}`);
+    if (config.content.meshcore?.rawLogging) {
+      logger.info(`[meshcore] raw: ${JSON.stringify(payload)}`);
+    }
 
     const packetType = parseInt(payload.packet_type, 10);
     // if (payload.type === 'PACKET' && (packetType === PAYLOAD_TYPE_ACK || packetType === PAYLOAD_TYPE_GRP_TXT)) {
@@ -150,7 +152,7 @@ export class Meshcore extends Platform {
 
     if (locationLat !== null && locationLon !== null) {
       await meshRedis.setLastPosition(publicKey, locationLat * 1e7, locationLon * 1e7, 60 * 60 * 24);
-      logger.info(`[meshcore] advert position stored for ${publicKey}: ${locationLat}, ${locationLon}`);
+      logger.info(`[meshcore] advert position stored for ${nodeName} (${publicKey}): ${locationLat}, ${locationLon}`);
     }
 
     logger.info(`[meshcore] advert public_key=${publicKey} name=${nodeName}`);

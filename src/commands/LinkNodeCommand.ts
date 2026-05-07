@@ -18,9 +18,13 @@ export default class LinkNodeCommand extends Command {
                 name: 'Linking a node',
                 value: '`/linknode nodeid`'
             },
-                        {
-                name: 'Example',
+            {
+                name: 'Example for Meshtastic',
                 value: '`/linknode 677d3afe`'
+            },
+            {
+                name: 'Example for Meshcore',
+                value: '`/linknode 3166fb1657f2d94d6a63ccd7277d69ac95f7b6ebc18f8f9771156e5d9cc0e688`'
             },
         ];
     }
