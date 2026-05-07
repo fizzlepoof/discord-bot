@@ -17,7 +17,9 @@ export class Meshcore extends Platform {
 
   async handle(topic: string, message: Buffer): Promise<void> {
     const payload = JSON.parse(message.toString());
-    logger.info(`[meshcore] raw: ${JSON.stringify(payload)}`);
+    if (config.content.meshcore?.rawLogging) {
+      logger.info(`[meshcore] raw: ${JSON.stringify(payload)}`);
+    }
 
     const packetType = parseInt(payload.packet_type, 10);
     // if (payload.type === 'PACKET' && (packetType === PAYLOAD_TYPE_ACK || packetType === PAYLOAD_TYPE_GRP_TXT)) {

@@ -45,6 +45,7 @@ export interface MeshtasticConfigInterface {
 export interface MeshcoreConfigInterface {
     channels: Record<string, string>; // channel name -> 16-byte hex key
     announceAdverts?: boolean;
+    rawLogging?: boolean;
 }
 
 export interface RedisConfigInterface {
