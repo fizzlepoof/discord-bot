@@ -9,6 +9,7 @@ import { Platform } from '@/processor/Platform';
 import FifoCache from '@/FifoCache';
 import { FlagRepository } from '@repositories/FlagRepository';
 import { Flags } from 'Flags';
+import { Node } from '@/generated/prisma/client'
 
 export class MeshcoreProcessor extends Platform {
   async process(
@@ -61,13 +62,12 @@ export class MeshcoreProcessor extends Platform {
 
     if (senderNode) {
       const rawPosition = await meshRedis.getLastPosition(senderNode.hexId);
-      logger.info(`rawPosition: ${rawPosition}`);
       if (typeof rawPosition === 'string') {
         const pos = JSON.parse(rawPosition);
         const showPosition = await MeshcoreProcessor.canShowPosition(senderNode);
-        mapImageUrl = `https://api.smerty.org/api/v1/maps/static?lat=${pos.latitude / 1e7}&lon=${pos.longitude / 1e7}&width=400&height=100&zoom=12`;
-        logger.info(`mapImageUrl: ${mapImageUrl}`);
+
         if (showPosition) {
+          mapImageUrl = `https://api.smerty.org/api/v1/maps/static?lat=${pos.latitude / 1e7}&lon=${pos.longitude / 1e7}&width=400&height=100&zoom=12`;
         }
       }
     }
@@ -201,7 +201,7 @@ export class MeshcoreProcessor extends Platform {
     }
   }
 
-  private static async canShowPosition(node: import('@/generated/prisma/client').Node): Promise<boolean> {
+  private static async canShowPosition(node: Node): Promise<boolean> {
     const flag = await FlagRepository.getFlag(node, Flags.SHOW_POSITION.key);
     if (!flag) {
       return Flags.SHOW_POSITION.default as boolean ?? false;
