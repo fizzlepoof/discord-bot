@@ -125,7 +125,7 @@ export class MeshcoreProcessor extends Platform {
     const resolvedPath = await MeshcoreProcessor.resolvePathHashes(longestPath);
     const pathField = resolvedPath.length > 0 ? [{
       name: 'Longest Observed Path',
-      value: resolvedPath.map(h => `\`${h}\``).join(' → '),
+      value: MeshcoreProcessor.formatPath(resolvedPath),
       inline: false,
     }] : [];
 
@@ -207,6 +207,31 @@ export class MeshcoreProcessor extends Platform {
       return Flags.SHOW_POSITION.default as boolean ?? false;
     }
     return typeof flag.value === 'boolean' ? flag.value : false;
+  }
+
+  private static formatPath(nodes: string[]): string {
+    const SEP = ' → ';
+    const LIMIT = 1024;
+    const fmt = (h: string) => `\`${h}\``;
+    const build = (h: number, t: number) =>
+      nodes.slice(0, h).map(fmt).join(SEP) + SEP + '...' + SEP + nodes.slice(-t).map(fmt).join(SEP);
+
+    const full = nodes.map(fmt).join(SEP);
+    if (full.length <= LIMIT) return full;
+
+    let head = 1;
+    let tail = 1;
+    while (head + tail < nodes.length) {
+      if (head + 1 + tail < nodes.length && build(head + 1, tail).length <= LIMIT) {
+        head++;
+      } else if (head + tail + 1 < nodes.length && build(head, tail + 1).length <= LIMIT) {
+        tail++;
+      } else {
+        break;
+      }
+    }
+
+    return build(head, tail);
   }
 
   private static async resolvePathHashes(hashes: string[]): Promise<string[]> {

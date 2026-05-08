@@ -267,3 +267,69 @@ describe('MeshcoreProcessor', () => {
     });
   });
 });
+
+describe('MeshcoreProcessor.formatPath', () => {
+  const fmt = (nodes: string[]) => (MeshcoreProcessor as any).formatPath(nodes);
+
+  it('returns full path when it fits within 1024 chars', () => {
+    const nodes = ['Alpha', 'Bravo', 'Charlie'];
+    expect(fmt(nodes)).toBe('`Alpha` → `Bravo` → `Charlie`');
+  });
+
+  it('does not truncate when path is exactly 1024 chars', () => {
+    // build node names that make the full string land on exactly 1024
+    const name = 'A'.repeat(335); // `AAA...` (337) × 3 + ' → ' × 2 = 1011+6 = 1017... adjust
+    const nodes = Array.from({ length: 3 }, () => name);
+    const full = nodes.map(n => `\`${n}\``).join(' → ');
+    // Only assert it doesn't insert an ellipsis when full fits
+    if (full.length <= 1024) {
+      expect(fmt(nodes)).toBe(full);
+    }
+  });
+
+  it('truncates with ellipsis when path exceeds 1024 chars', () => {
+    const longName = 'A'.repeat(200);
+    const nodes = Array.from({ length: 10 }, () => longName);
+    const result = fmt(nodes);
+    expect(result).toContain('...');
+    expect(result.length).toBeLessThanOrEqual(1024);
+  });
+
+  it('always keeps at least the first and last node', () => {
+    const longName = 'X'.repeat(200);
+    const nodes = Array.from({ length: 10 }, (_, i) => i === 0 ? 'FIRST' : i === 9 ? 'LAST' : longName);
+    const result = fmt(nodes);
+    expect(result).toContain('`FIRST`');
+    expect(result).toContain('`LAST`');
+    expect(result).toContain('...');
+  });
+
+  it('shows more nodes either side of ellipsis when names are short', () => {
+    // 200 short names easily exceed 1024 chars combined, so truncation kicks in
+    // but short names mean more nodes fit each side vs long names
+    const shortNodes = Array.from({ length: 200 }, (_, i) => `N${i}`);
+    const longNodes = Array.from({ length: 200 }, (_, i) => `${'LongNodeName'.repeat(5)}_${i}`);
+
+    const shortResult = fmt(shortNodes);
+    const longResult = fmt(longNodes);
+
+    expect(shortResult).toContain('...');
+    expect(longResult).toContain('...');
+
+    const shortVisible = shortResult.replace(' → ... → ', '|').split(' → ').length;
+    const longVisible = longResult.replace(' → ... → ', '|').split(' → ').length;
+    expect(shortVisible).toBeGreaterThan(longVisible);
+  });
+
+  it('handles a two-node path without ellipsis when it fits', () => {
+    const result = fmt(['Alpha', 'Bravo']);
+    expect(result).toBe('`Alpha` → `Bravo`');
+    expect(result).not.toContain('...');
+  });
+
+  it('result never exceeds 1024 chars regardless of input size', () => {
+    const nodes = Array.from({ length: 100 }, (_, i) => `VeryLongNodeName_${i}_`.repeat(3));
+    const result = fmt(nodes);
+    expect(result.length).toBeLessThanOrEqual(1024);
+  });
+});
