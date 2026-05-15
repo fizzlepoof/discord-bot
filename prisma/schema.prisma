@@ -45,4 +45,6 @@ model Links {
   type        String
   guildId     String
   isAffiliate Boolean @default(false)
+
+  @@unique([guildId, url])
 }

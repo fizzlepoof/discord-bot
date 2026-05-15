@@ -13,7 +13,7 @@ import WhoisMessageCommand from "@/commands/message/WhoisMessageCommand";
 // import PositionCommand from "@commands/PositionCommand";
 import { Flags } from "Flags";
 import FlagCommand from "@commands/FlagCommand";
-import LinksMessageCommand from "@commands/message/LinksMessageCommand";
+import LinksCommand from "@commands/LinksCommand";
 
 export type CommandType = {
   name: string;
@@ -47,11 +47,6 @@ export const messageCommands: CommandMessageType[] = [
     description: "View information for a node that has been seen by an MQTT gateway",
     class: new WhoisMessageCommand
   },
-  {
-    name: "links",
-    description: "Show all available link commands",
-    class: new LinksMessageCommand
-  }
 ];
 
 export const commands: CommandType[] = [
@@ -103,6 +98,37 @@ export const commands: CommandType[] = [
         name: "user",
         type: ApplicationCommandOptionType.User,
         description: "The user to lookup nodes for",
+        required: false,
+      },
+    ],
+  },
+  {
+    name: "links",
+    description: "Manage and browse saved link types",
+    class: new LinksCommand,
+    options: [
+      {
+        name: "command",
+        type: ApplicationCommandOptionType.String,
+        description: "The action to perform",
+        required: true,
+        choices: [
+          { name: "list",   value: "list" },
+          { name: "show",   value: "show" },
+          { name: "add",    value: "add" },
+          { name: "remove", value: "remove" },
+        ],
+      },
+      {
+        name: "type",
+        type: ApplicationCommandOptionType.String,
+        description: "The link type",
+        required: false,
+      },
+      {
+        name: "url",
+        type: ApplicationCommandOptionType.String,
+        description: "The URL to add or remove",
         required: false,
       },
     ],

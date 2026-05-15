@@ -33,6 +33,7 @@ import { loadOperatorCommand } from "./src/commands/operator/OperatorCommandLoad
 import { DiscordError } from "errors/error";
 import { NodeError } from "errors/NodeError";
 import HelpCommand from "./src/commands/HelpCommand";
+import linkTypeCache from "./src/cache/LinkTypeCache";
 
 // generate a pseduo uuid kinda thing to use as an instance id
 const INSTANCE_ID = (() => {
@@ -74,6 +75,14 @@ const client: Client = new Client({
 await config.init();
 await meshRedis.init(config.content?.redis.dsn);
 await meshDB.init();
+
+const linkTypeRows = await meshDB.client.links.findMany({
+  distinct: ['type'],
+  where: { type: { not: null } },
+  select: { type: true },
+});
+linkTypeCache.seed(linkTypeRows.map((r) => r.type!));
+logger.info(`Loaded ${linkTypeRows.length} link type(s) into cache`);
 
 const rest = new REST({ version: "10" }).setToken(config.content.discord.token);
 
@@ -228,12 +237,7 @@ client.once("ready", async () => {
   }
 
   const getLinkCommand = (commandName: string): LinkCommandMessage | undefined => {
-    let hasCommand = config.content?.availableLinkTypes.includes(commandName);
-
-    if (!hasCommand) {
-      return undefined;
-    }
-
+    if (!linkTypeCache.has(commandName)) return undefined;
     return new LinkCommandMessage(commandName);
   }
 
