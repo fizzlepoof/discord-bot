@@ -125,12 +125,6 @@ export const commands: CommandType[] = [
         description: "Link type(s), comma-separated (e.g. antenna,cable)",
         required: false,
       },
-      {
-        name: "url",
-        type: ApplicationCommandOptionType.String,
-        description: "The URL to add",
-        required: false,
-      },
     ],
   },
   {

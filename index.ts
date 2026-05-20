@@ -34,7 +34,7 @@ import { DiscordError } from "errors/error";
 import { NodeError } from "errors/NodeError";
 import HelpCommand from "./src/commands/HelpCommand";
 import linkTypeCache from "./src/cache/LinkTypeCache";
-import LinksCommand, { REMOVE_CUSTOM_ID_PREFIX } from "./src/commands/LinksCommand";
+import LinksCommand, { ADD_MODAL_CUSTOM_ID, REMOVE_CUSTOM_ID_PREFIX } from "./src/commands/LinksCommand";
 
 // generate a pseduo uuid kinda thing to use as an instance id
 const INSTANCE_ID = (() => {
@@ -319,6 +319,19 @@ client.once("ready", async () => {
     }
 
   if (!config.hasGuild(guild.id)) {
+      return;
+    }
+
+    if (interaction.isModalSubmit()) {
+      if (interaction.customId === ADD_MODAL_CUSTOM_ID) {
+        logger.info(`[modal] ${interaction.user.globalName} submitted links-add modal`);
+        try {
+          await LinksCommand.handleAddModal(interaction);
+        } catch (error) {
+          logger.error(`[modal] ${error instanceof Error ? error.stack : error}`);
+          await interaction.reply({ content: 'Something went wrong adding the link.', flags: MessageFlags.Ephemeral });
+        }
+      }
       return;
     }
 

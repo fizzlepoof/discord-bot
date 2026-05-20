@@ -4,16 +4,21 @@ import {
     ChatInputCommandInteraction,
     EmbedBuilder,
     MessageFlags,
+    ModalBuilder,
+    ModalSubmitInteraction,
     PermissionFlagsBits,
     StringSelectMenuBuilder,
     StringSelectMenuInteraction,
     StringSelectMenuOptionBuilder,
+    TextInputBuilder,
+    TextInputStyle,
 } from "discord.js";
 import Command from "@/commands/Command";
 import meshDB from "@/MeshDB";
 import linkTypeCache from "@/cache/LinkTypeCache";
 
 export const REMOVE_CUSTOM_ID_PREFIX = 'links-remove:';
+export const ADD_MODAL_CUSTOM_ID = 'links-add';
 
 export default class LinksCommand extends Command {
 
@@ -24,13 +29,12 @@ export default class LinksCommand extends Command {
     public async handle(interaction: ChatInputCommandInteraction<CacheType>): Promise<void> {
         const command = interaction.options.getString('command', true);
         const typeStr = interaction.options.getString('type');
-        const url = interaction.options.getString('url');
         const guildId = interaction.guildId!;
 
         switch (command) {
             case 'list':   return this.list(interaction, guildId);
             case 'show':   return this.show(interaction, typeStr, guildId);
-            case 'add':    return this.add(interaction, typeStr, url, guildId);
+            case 'add':    return this.add(interaction, typeStr);
             case 'remove': return this.remove(interaction, typeStr, guildId);
         }
     }
@@ -134,14 +138,44 @@ export default class LinksCommand extends Command {
         await interaction.reply({ embeds: [embed] });
     }
 
-    private async add(interaction: ChatInputCommandInteraction, typeStr: string | null, url: string | null, guildId: string): Promise<void> {
+    private async add(interaction: ChatInputCommandInteraction, typeStr: string | null): Promise<void> {
         if (!interaction.memberPermissions?.has(PermissionFlagsBits.ManageGuild)) {
             await interaction.reply({ content: 'You do not have permission to use this command.', flags: MessageFlags.Ephemeral });
             return;
         }
 
-        if (!typeStr || !url) {
-            await interaction.reply({ content: 'Please provide both a type and a URL.', flags: MessageFlags.Ephemeral });
+        const urlInput = new TextInputBuilder()
+            .setCustomId('links-add-url')
+            .setLabel('URL')
+            .setStyle(TextInputStyle.Short)
+            .setRequired(true);
+
+        const typesInput = new TextInputBuilder()
+            .setCustomId('links-add-types')
+            .setLabel('Type(s) (comma-separated, e.g. antenna,cable)')
+            .setStyle(TextInputStyle.Short)
+            .setRequired(true);
+
+        if (typeStr) typesInput.setValue(typeStr);
+
+        const modal = new ModalBuilder()
+            .setCustomId(ADD_MODAL_CUSTOM_ID)
+            .setTitle('Add Link')
+            .addComponents(
+                new ActionRowBuilder<TextInputBuilder>().addComponents(urlInput),
+                new ActionRowBuilder<TextInputBuilder>().addComponents(typesInput),
+            );
+
+        await interaction.showModal(modal);
+    }
+
+    static async handleAddModal(interaction: ModalSubmitInteraction): Promise<void> {
+        const guildId = interaction.guildId!;
+        const url = interaction.fields.getTextInputValue('links-add-url').trim();
+        const typeStr = interaction.fields.getTextInputValue('links-add-types').trim();
+
+        if (!url || !typeStr) {
+            await interaction.reply({ content: 'URL and type(s) are required.', flags: MessageFlags.Ephemeral });
             return;
         }
 
@@ -182,7 +216,7 @@ export default class LinksCommand extends Command {
         if (added.length > 0)   lines.push(`Added \`${url}\` to: ${added.map((t) => `\`!${t}\``).join(', ')}`);
         if (skipped.length > 0) lines.push(`Already assigned: ${skipped.map((t) => `\`!${t}\``).join(', ')}`);
 
-        await interaction.reply({ content: lines.join('\n') });
+        await interaction.reply({ content: lines.join('\n') || 'No changes made.' });
     }
 
     private async remove(interaction: ChatInputCommandInteraction, typeStr: string | null, guildId: string): Promise<void> {
