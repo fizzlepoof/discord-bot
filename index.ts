@@ -34,6 +34,7 @@ import { DiscordError } from "errors/error";
 import { NodeError } from "errors/NodeError";
 import HelpCommand from "./src/commands/HelpCommand";
 import linkTypeCache from "./src/cache/LinkTypeCache";
+import LinksCommand, { REMOVE_CUSTOM_ID_PREFIX } from "./src/commands/LinksCommand";
 
 // generate a pseduo uuid kinda thing to use as an instance id
 const INSTANCE_ID = (() => {
@@ -318,6 +319,19 @@ client.once("ready", async () => {
     }
 
   if (!config.hasGuild(guild.id)) {
+      return;
+    }
+
+    if (interaction.isStringSelectMenu()) {
+      if (interaction.customId.startsWith(REMOVE_CUSTOM_ID_PREFIX)) {
+        logger.info(`[selectMenu] ${interaction.user.globalName} used links remove menu`);
+        try {
+          await LinksCommand.handleRemoveSelection(interaction);
+        } catch (error) {
+          logger.error(`[selectMenu] ${error instanceof Error ? error.stack : error}`);
+          await interaction.update({ content: 'Something went wrong removing the link.', components: [] });
+        }
+      }
       return;
     }
 

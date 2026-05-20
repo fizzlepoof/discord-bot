@@ -128,7 +128,7 @@ export const commands: CommandType[] = [
       {
         name: "url",
         type: ApplicationCommandOptionType.String,
-        description: "The URL to add or remove",
+        description: "The URL to add",
         required: false,
       },
     ],
