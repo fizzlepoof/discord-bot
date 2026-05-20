@@ -40,11 +40,29 @@ model NodeInfo {
 }
 
 model Links {
-  id          Int     @id @default(autoincrement())
+  id          Int                  @id @default(autoincrement())
   url         String
-  type        String
   guildId     String
-  isAffiliate Boolean @default(false)
+  isAffiliate Boolean              @default(false)
+  types       LinkTypeAssignment[]
 
   @@unique([guildId, url])
+}
+
+model LinkType {
+  id      Int                  @id @default(autoincrement())
+  name    String
+  guildId String
+  links   LinkTypeAssignment[]
+
+  @@unique([guildId, name])
+}
+
+model LinkTypeAssignment {
+  link   Links    @relation(fields: [linkId], references: [id])
+  linkId Int
+  type   LinkType @relation(fields: [typeId], references: [id])
+  typeId Int
+
+  @@id([linkId, typeId])
 }

@@ -122,7 +122,7 @@ export const commands: CommandType[] = [
       {
         name: "type",
         type: ApplicationCommandOptionType.String,
-        description: "The link type",
+        description: "Link type(s), comma-separated (e.g. antenna,cable)",
         required: false,
       },
       {

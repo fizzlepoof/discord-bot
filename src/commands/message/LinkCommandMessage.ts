@@ -17,9 +17,12 @@ export default class LinkCommandMessage extends CommandMessage {
     }
 
     private async displayLinks(channel: TextChannel, guildId: string): Promise<void> {
-        const links = await meshDB.client.links.findMany({
-            where: { type: this.name, guildId },
+        const linkType = await meshDB.client.linkType.findUnique({
+            where: { guildId_name: { guildId, name: this.name } },
+            include: { links: { include: { link: true } } },
         });
+
+        const links = linkType?.links.map((a) => a.link) ?? [];
 
         if (links.length === 0) {
             await channel.send('No links are currently stored');
@@ -29,7 +32,7 @@ export default class LinkCommandMessage extends CommandMessage {
         let hasAffiliate = false;
         let rows: string[] = links.map((link) => {
             hasAffiliate ||= link.isAffiliate;
-            return `- ${link.url}`;
+            return `- <${link.url}>`;
         });
 
         if (rows.length === 1) {

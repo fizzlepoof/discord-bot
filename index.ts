@@ -76,12 +76,10 @@ await config.init();
 await meshRedis.init(config.content?.redis.dsn);
 await meshDB.init();
 
-const linkTypeRows = await meshDB.client.links.findMany({
-  distinct: ['type'],
-  where: { type: { not: null } },
-  select: { type: true },
+const linkTypeRows = await meshDB.client.linkType.findMany({
+  select: { name: true },
 });
-linkTypeCache.seed(linkTypeRows.map((r) => r.type!));
+linkTypeCache.seed(linkTypeRows.map((r) => r.name));
 logger.info(`Loaded ${linkTypeRows.length} link type(s) into cache`);
 
 const rest = new REST({ version: "10" }).setToken(config.content.discord.token);
