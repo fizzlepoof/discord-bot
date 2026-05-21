@@ -135,7 +135,18 @@ export default class LinksCommand extends Command {
             .setTitle('Available Link Types')
             .setDescription(types.map((t) => `\`!${t.name}\``).join('\n'));
 
-        await interaction.reply({ embeds: [embed] });
+        const options = types.slice(0, 25).map((t) =>
+            new StringSelectMenuOptionBuilder().setLabel(t.name).setValue(t.name)
+        );
+
+        const select = new StringSelectMenuBuilder()
+            .setCustomId(SHOW_TYPE_SELECT_CUSTOM_ID)
+            .setPlaceholder('Select a type to view its links')
+            .addOptions(options);
+
+        const row = new ActionRowBuilder<StringSelectMenuBuilder>().addComponents(select);
+
+        await interaction.reply({ embeds: [embed], components: [row] });
     }
 
     private async show(interaction: ChatInputCommandInteraction, typeStr: string | null, guildId: string): Promise<void> {
