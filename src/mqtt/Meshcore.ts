@@ -35,6 +35,14 @@ export class Meshcore extends Platform {
   private async handleGroupText(topic: string, payload: any): Promise<void> {
     if (payload.direction === 'tx') return;
 
+    const observerId = (payload.origin_id as string).toLowerCase();
+    const observerName: string | null = payload.origin ?? null;
+    await meshDB.client.node.upsert({
+      where: { hexId: observerId },
+      update: { longName: observerName },
+      create: { hexId: observerId, longName: observerName, platform: 'meshcore' },
+    });
+
     const channelKeys: Record<string, string> = config.content.meshcore?.channels ?? {};
     let decoded = false;
 

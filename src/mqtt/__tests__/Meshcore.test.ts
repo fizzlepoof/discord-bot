@@ -55,6 +55,7 @@ describe('Meshcore', () => {
 
   beforeEach(() => {
     vi.clearAllMocks();
+    mockUpsert.mockResolvedValue({});
     packetCache = new MeshPacketCache();
     meshcore = new Meshcore(packetCache);
   });
@@ -152,12 +153,42 @@ describe('Meshcore', () => {
       expect(envelope.packet.from).toBe(parseInt('aa11bb22', 16));
     });
 
+    it('upserts observer node in DB on rx GRP_TXT', async () => {
+      mockDecode.mockReturnValue({
+        messageHash: 'abcd1234', pathLength: 0, path: null,
+        payload: { raw: 'aa', decoded: { channelHash: 'ff', decrypted: { timestamp: 1700000000, sender: 'TestNode', message: 'Hi', flags: 0 } } },
+      });
+
+      await meshcore.handle('meshcore/test', msg(GRP_TXT));
+
+      expect(mockUpsert).toHaveBeenCalledWith({
+        where: { hexId: 'aa11bb22cc33' },
+        update: { longName: 'TestGateway' },
+        create: { hexId: 'aa11bb22cc33', longName: 'TestGateway', platform: 'meshcore' },
+      });
+    });
+
+    it('upserts observer even when no channel key matches', async () => {
+      mockDecode.mockReturnValue({
+        messageHash: 'abcd1234', pathLength: 0, path: null,
+        payload: { decoded: { channelHash: 'ff' } },
+      });
+
+      await meshcore.handle('meshcore/test', msg(GRP_TXT));
+
+      expect(mockUpsert).toHaveBeenCalledWith(expect.objectContaining({
+        where: { hexId: 'aa11bb22cc33' },
+        create: expect.objectContaining({ longName: 'TestGateway' }),
+      }));
+    });
+
     it('does not add to cache when direction is tx', async () => {
       const spy = vi.spyOn(packetCache, 'add');
       await meshcore.handle('meshcore/test', msg({ ...GRP_TXT, direction: 'tx' }));
 
       expect(spy).not.toHaveBeenCalled();
       expect(mockDecode).not.toHaveBeenCalled();
+      expect(mockUpsert).not.toHaveBeenCalled();
     });
 
     it('does not add to cache when no key matches', async () => {
