@@ -19,6 +19,8 @@ import linkTypeCache from "@/cache/LinkTypeCache";
 
 export const REMOVE_CUSTOM_ID_PREFIX = 'links-remove:';
 export const ADD_MODAL_CUSTOM_ID = 'links-add';
+export const SHOW_TYPE_SELECT_CUSTOM_ID = 'links-show-type';
+export const REMOVE_TYPE_SELECT_CUSTOM_ID = 'links-remove-type';
 
 export default class LinksCommand extends Command {
 
@@ -40,8 +42,30 @@ export default class LinksCommand extends Command {
     }
 
     // -------------------------------------------------------------------------
-    // Select menu handler (called from index.ts on StringSelectMenuInteraction)
+    // Select menu handlers (called from index.ts on StringSelectMenuInteraction)
     // -------------------------------------------------------------------------
+
+    static async handleShowTypeSelection(interaction: StringSelectMenuInteraction): Promise<void> {
+        const typeName = interaction.values[0];
+        const guildId = interaction.guildId!;
+        const embed = await LinksCommand.buildLinksEmbed(typeName, guildId);
+        if (!embed) {
+            await interaction.update({ content: `No links found for \`!${typeName}\`.`, components: [] });
+            return;
+        }
+        await interaction.update({ embeds: [embed], components: [] });
+    }
+
+    static async handleRemoveTypeSelection(interaction: StringSelectMenuInteraction): Promise<void> {
+        if (!interaction.memberPermissions?.has(PermissionFlagsBits.ManageGuild)) {
+            await interaction.update({ content: 'You do not have permission to use this command.', components: [] });
+            return;
+        }
+        const guildId = interaction.guildId!;
+        const types = interaction.values;
+        const payload = await LinksCommand.buildUrlPickerPayload(types, guildId);
+        await interaction.update(payload);
+    }
 
     static async handleRemoveSelection(interaction: StringSelectMenuInteraction): Promise<void> {
         const typeStr = interaction.customId.slice(REMOVE_CUSTOM_ID_PREFIX.length);
@@ -116,24 +140,38 @@ export default class LinksCommand extends Command {
 
     private async show(interaction: ChatInputCommandInteraction, typeStr: string | null, guildId: string): Promise<void> {
         if (!typeStr) {
-            await interaction.reply({ content: 'Please provide a link type.', flags: MessageFlags.Ephemeral });
+            const types = await meshDB.client.linkType.findMany({
+                where: { guildId },
+                select: { name: true },
+                orderBy: { name: 'asc' },
+            });
+
+            if (types.length === 0) {
+                await interaction.reply({ content: 'No link types have been configured yet.', flags: MessageFlags.Ephemeral });
+                return;
+            }
+
+            const options = types.slice(0, 25).map((t) =>
+                new StringSelectMenuOptionBuilder().setLabel(t.name).setValue(t.name)
+            );
+
+            const select = new StringSelectMenuBuilder()
+                .setCustomId(SHOW_TYPE_SELECT_CUSTOM_ID)
+                .setPlaceholder('Select a link type')
+                .addOptions(options);
+
+            const row = new ActionRowBuilder<StringSelectMenuBuilder>().addComponents(select);
+            await interaction.reply({ content: 'Select a link type to view:', components: [row], flags: MessageFlags.Ephemeral });
             return;
         }
 
         const typeName = typeStr.trim().toLowerCase();
-        const linkType = await meshDB.client.linkType.findUnique({
-            where: { guildId_name: { guildId, name: typeName } },
-            include: { links: { include: { link: true } } },
-        });
+        const embed = await LinksCommand.buildLinksEmbed(typeName, guildId);
 
-        if (!linkType || linkType.links.length === 0) {
+        if (!embed) {
             await interaction.reply({ content: `No links found for \`!${typeName}\`.`, flags: MessageFlags.Ephemeral });
             return;
         }
-
-        const embed = new EmbedBuilder()
-            .setTitle(`!${typeName}`)
-            .setDescription(linkType.links.map((a) => a.link.url).join('\n'));
 
         await interaction.reply({ embeds: [embed] });
     }
@@ -226,12 +264,59 @@ export default class LinksCommand extends Command {
         }
 
         if (!typeStr) {
-            await interaction.reply({ content: 'Please provide a link type.', flags: MessageFlags.Ephemeral });
+            const types = await meshDB.client.linkType.findMany({
+                where: { guildId },
+                select: { name: true },
+                orderBy: { name: 'asc' },
+            });
+
+            if (types.length === 0) {
+                await interaction.reply({ content: 'No link types have been configured yet.', flags: MessageFlags.Ephemeral });
+                return;
+            }
+
+            const options = types.slice(0, 25).map((t) =>
+                new StringSelectMenuOptionBuilder().setLabel(t.name).setValue(t.name)
+            );
+
+            const select = new StringSelectMenuBuilder()
+                .setCustomId(REMOVE_TYPE_SELECT_CUSTOM_ID)
+                .setPlaceholder('Select type(s) to remove links from')
+                .setMinValues(1)
+                .setMaxValues(options.length)
+                .addOptions(options);
+
+            const row = new ActionRowBuilder<StringSelectMenuBuilder>().addComponents(select);
+            await interaction.reply({ content: 'Select link type(s) to remove from:', components: [row], flags: MessageFlags.Ephemeral });
             return;
         }
 
         const types = typeStr.split(',').map((t) => t.trim().toLowerCase()).filter(Boolean);
+        const payload = await LinksCommand.buildUrlPickerPayload(types, guildId);
+        await interaction.reply({ ...payload, flags: MessageFlags.Ephemeral });
+    }
 
+    // -------------------------------------------------------------------------
+    // Shared helpers
+    // -------------------------------------------------------------------------
+
+    private static async buildLinksEmbed(typeName: string, guildId: string): Promise<EmbedBuilder | null> {
+        const linkType = await meshDB.client.linkType.findUnique({
+            where: { guildId_name: { guildId, name: typeName } },
+            include: { links: { include: { link: true } } },
+        });
+
+        if (!linkType || linkType.links.length === 0) return null;
+
+        return new EmbedBuilder()
+            .setTitle(`!${typeName}`)
+            .setDescription(linkType.links.map((a) => a.link.url).join('\n'));
+    }
+
+    private static async buildUrlPickerPayload(types: string[], guildId: string): Promise<{
+        content: string;
+        components: ActionRowBuilder<StringSelectMenuBuilder>[];
+    }> {
         const assignments = await meshDB.client.linkTypeAssignment.findMany({
             where: { type: { guildId, name: { in: types } } },
             include: { link: true },
@@ -240,11 +325,10 @@ export default class LinksCommand extends Command {
         });
 
         if (assignments.length === 0) {
-            await interaction.reply({
+            return {
                 content: `No links found for: ${types.map((t) => `\`!${t}\``).join(', ')}`,
-                flags: MessageFlags.Ephemeral,
-            });
-            return;
+                components: [],
+            };
         }
 
         const options = assignments.slice(0, 25).map((a) =>
@@ -256,17 +340,14 @@ export default class LinksCommand extends Command {
         const customId = `${REMOVE_CUSTOM_ID_PREFIX}${types.join(',')}`;
         const select = new StringSelectMenuBuilder()
             .setCustomId(customId)
-            .setPlaceholder(`Select URL(s) to remove`)
+            .setPlaceholder('Select URL(s) to remove')
             .setMinValues(1)
             .setMaxValues(options.length)
             .addOptions(options);
 
-        const row = new ActionRowBuilder<StringSelectMenuBuilder>().addComponents(select);
-
-        await interaction.reply({
+        return {
             content: `Select URL(s) to remove from ${types.map((t) => `\`!${t}\``).join(', ')}:`,
-            components: [row],
-            flags: MessageFlags.Ephemeral,
-        });
+            components: [new ActionRowBuilder<StringSelectMenuBuilder>().addComponents(select)],
+        };
     }
 }
