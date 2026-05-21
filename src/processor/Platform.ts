@@ -1,6 +1,7 @@
 import { PacketGroup } from '@/MeshPacketCache';
 import { Client, Guild } from 'discord.js';
 import FifoCache from '@/FifoCache';
+import logger from '@/Logger';
 
 export abstract class Platform {
   abstract process(
@@ -23,5 +24,14 @@ export abstract class Platform {
     }
     const { MeshtasticProcessor } = await import('@/processor/MeshtasticProcessor');
     return new MeshtasticProcessor().process(packetGroup, client, guild, discordMessageIdCache);
+  }
+
+  static async routeAdvert(packetGroup: PacketGroup, client: Client): Promise<void> {
+    try {
+      const { MeshcoreAdvertProcessor } = await import('@/processor/MeshcoreAdvertProcessor');
+      await new MeshcoreAdvertProcessor().process(packetGroup, client);
+    } catch (err) {
+      logger.error(`[advertProcessing] ${err instanceof Error ? err.stack : err}`);
+    }
   }
 }

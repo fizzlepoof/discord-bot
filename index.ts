@@ -391,6 +391,12 @@ client.once("ready", async () => {
     const packetGroups = meshPacketCache.getDirtyPacketGroups();
 
     packetGroups.forEach((packetGroup: PacketGroup) => {
+      if (packetGroup.serviceEnvelopes[0].packetType === 'advert') {
+        logger.info(`[packetProcessing] Processing advert group: ${packetGroup.id} (${packetGroup.serviceEnvelopes.length} observer(s))`);
+        MessagePlatform.routeAdvert(packetGroup, client);
+        return;
+      }
+
       if (packetGroup.serviceEnvelopes[0].packet?.decoded?.portnum === 3) {
         logger.info("[packetProcessing] Processing packet group: " + packetGroup.id + " POSITION");
       } else {

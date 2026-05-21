@@ -170,7 +170,7 @@ export class MeshcoreProcessor extends Platform {
     client: Client,
     publicKey: string,
     nodeName: string | null,
-    hopCount: number,
+    resolvedPath: string[],
     timestamp: number,
   ): Promise<void> {
     const displayName = nodeName ?? publicKey.slice(0, 8);
@@ -180,7 +180,7 @@ export class MeshcoreProcessor extends Platform {
       .addFields(
         { name: 'Public Key', value: `\`${publicKey}\``, inline: true },
         { name: 'Analyzer', value: `[View Node](https://analyzer.nashme.sh/#/nodes/${publicKey})`, inline: true },
-        ...(hopCount > 0 ? [{ name: 'Hops', value: `${hopCount}`, inline: true }] : []),
+        ...(resolvedPath.length > 0 ? [{ name: 'Longest Observed Path', value: MeshcoreProcessor.formatPath(resolvedPath), inline: false }] : []),
       )
       .setTimestamp(new Date(timestamp * 1000))
       .setColor(0x00b0f4);
@@ -209,7 +209,7 @@ export class MeshcoreProcessor extends Platform {
     return typeof flag.value === 'boolean' ? flag.value : false;
   }
 
-  private static formatPath(nodes: string[]): string {
+  static formatPath(nodes: string[]): string {
     const SEP = ' → ';
     const LIMIT = 1024;
     const fmt = (h: string) => `\`${h}\``;
@@ -234,7 +234,7 @@ export class MeshcoreProcessor extends Platform {
     return build(head, tail);
   }
 
-  private static async resolvePathHashes(hashes: string[]): Promise<string[]> {
+  static async resolvePathHashes(hashes: string[]): Promise<string[]> {
     return Promise.all(hashes.map(async (hash) => {
       const matches = await meshDB.client.node.findMany({
         where: { hexId: { startsWith: hash }, platform: 'meshcore' },

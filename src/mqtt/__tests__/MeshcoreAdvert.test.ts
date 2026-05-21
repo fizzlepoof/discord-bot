@@ -194,26 +194,61 @@ describe('Meshcore advert', () => {
       expect(create.platform).toBe('meshcore');
     });
 
-    it('announces new node when Christian Repeater rx advert arrives for the first time', async () => {
+    it('adds new node advert to cache for deferred announcement (Christian Repeater)', async () => {
       mockNodeFindFirst.mockResolvedValue(null);
+      const cache = new MeshPacketCache();
+      meshcore = new Meshcore(cache, makeClient());
 
       await meshcore.handle(CHRISTIAN_RX_TOPIC, Buffer.from(JSON.stringify(CHRISTIAN_RX_PAYLOAD)));
 
-      expect(mockChannelSend).toHaveBeenCalledOnce();
+      const packetId = parseInt(CHRISTIAN_RX_PAYLOAD.hash.slice(0, 8), 16);
+      expect(cache.exists(packetId)).toBe(true);
+      expect(mockChannelSend).not.toHaveBeenCalled();
     });
 
-    it('does not announce when same advert is re-reported by a second observer (Music Mountain V2)', async () => {
-      // Simulate: Christian's advert already in DB after first observer reported it
+    it('also caches second observer of the same advert for path accumulation (Music Mountain V2)', async () => {
+      // Simulate: Christian's advert already in DB (upserted by first observer)
+      // but the advert is still pending in the cache.
       mockNodeFindFirst.mockResolvedValue({
         hexId: CHRISTIAN_PUBKEY,
         longName: 'Christian | NashMe.sh',
         platform: 'meshcore',
       });
 
+      const cache = new MeshPacketCache();
+      // Pre-seed the cache as if the first observer already added the envelope.
+      const packetId = parseInt(CHRISTIAN_RX_PAYLOAD.hash.slice(0, 8), 16);
+      cache.add(
+        { packet: { id: packetId } as any, mqttTime: new Date(), channelId: '', gatewayId: '', topic: '', mqttServer: '', platform: 'meshcore', packetType: 'advert' },
+        CHRISTIAN_RX_TOPIC,
+        'mqtt.test.local',
+      );
+      meshcore = new Meshcore(cache, makeClient());
+
       await meshcore.handle(MUSIC_MTN_RX_TOPIC, Buffer.from(JSON.stringify(MUSIC_MTN_RX_PAYLOAD)));
 
-      expect(mockNodeUpsert).toHaveBeenCalledOnce(); // still upserts (updates longName)
-      expect(mockChannelSend).not.toHaveBeenCalled(); // but does not re-announce
+      // Group should now have two envelopes
+      const groups = cache.getDirtyPacketGroups();
+      expect(groups).toHaveLength(1);
+      expect(groups[0].serviceEnvelopes).toHaveLength(2);
+      expect(mockChannelSend).not.toHaveBeenCalled();
+    });
+
+    it('does not cache a second observer when advert is not pending', async () => {
+      // Node exists in DB and no entry in cache → skip (nothing to accumulate)
+      mockNodeFindFirst.mockResolvedValue({
+        hexId: CHRISTIAN_PUBKEY,
+        longName: 'Christian | NashMe.sh',
+        platform: 'meshcore',
+      });
+      const cache = new MeshPacketCache();
+      meshcore = new Meshcore(cache, makeClient());
+
+      await meshcore.handle(MUSIC_MTN_RX_TOPIC, Buffer.from(JSON.stringify(MUSIC_MTN_RX_PAYLOAD)));
+
+      expect(mockNodeUpsert).toHaveBeenCalledOnce();
+      expect(cache.size()).toBe(0);
+      expect(mockChannelSend).not.toHaveBeenCalled();
     });
 
     it('upserts correct public key and name from Max MQTT Observer 2 rx advert', async () => {
@@ -227,12 +262,16 @@ describe('Meshcore advert', () => {
       expect(update.longName).toBe('12 South | NashMe.sh');
     });
 
-    it('announces Max MQTT Observer 2 as new node on first rx advert', async () => {
+    it('adds Max MQTT Observer 2 advert to cache for deferred announcement', async () => {
       mockNodeFindFirst.mockResolvedValue(null);
+      const cache = new MeshPacketCache();
+      meshcore = new Meshcore(cache, makeClient());
 
       await meshcore.handle(MAX_OBS_RX_TOPIC, Buffer.from(JSON.stringify(MAX_OBS_RX_PAYLOAD)));
 
-      expect(mockChannelSend).toHaveBeenCalledOnce();
+      const packetId = parseInt(MAX_OBS_RX_PAYLOAD.hash.slice(0, 8), 16);
+      expect(cache.exists(packetId)).toBe(true);
+      expect(mockChannelSend).not.toHaveBeenCalled();
     });
   });
 });
