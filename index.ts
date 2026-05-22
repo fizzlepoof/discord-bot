@@ -24,7 +24,7 @@ import MeshPacketCache, {
 import meshRedis from "./src/MeshRedis";
 import meshDB from "./src/MeshDB";
 import config from "./src/Config";
-import logger from "./src/Logger";
+import logger, { CommandLogEntry } from "./src/Logger";
 import { CommandMessageType, CommandType, commands, messageCommands } from "./src/Commands";
 import { Platform as MqttPlatform } from "./src/mqtt/Platform";
 import { Platform as MessagePlatform } from "./src/processor/Platform";
@@ -225,6 +225,14 @@ client.once("ready", async () => {
     password: config.content.mqtt.password,
   });
 
+  const buildSlashCommandLine = (interaction: { commandName: string; options: { data: { name: string; value?: unknown }[] } }): string => {
+    const opts = interaction.options.data
+      .filter(o => o.value !== undefined && o.value !== null)
+      .map(o => `${o.name}:${o.value}`)
+      .join(' ');
+    return opts ? `/${interaction.commandName} ${opts}` : `/${interaction.commandName}`;
+  };
+
   const getCommand = (commandName: string): CommandType | undefined => {
     return commands.filter((command: CommandType) => command.name === commandName)
       .pop();
@@ -261,6 +269,7 @@ client.once("ready", async () => {
       const args = parts.slice(1);
 
       logger.info(`[operator] ${message.author.globalName ?? message.author.id} used ${commandName}`);
+      logger.command({ type: 'operator', command: [commandName, ...args].join(' '), userId: message.author.id, userName: message.author.globalName ?? message.author.username, guildId: null });
       const command = await loadOperatorCommand(commandName);
       if (command === null) {
         await message.reply(`Unknown command: \`${commandName}\``);
@@ -294,6 +303,7 @@ client.once("ready", async () => {
       const linkCommand: LinkCommandMessage | undefined = getLinkCommand(commandName);
       if (linkCommand !== undefined) {
         logger.info(`[linkCommand] ${message.author.displayName} used !${commandName}`);
+        logger.command({ type: 'linkType', command: message.content.trim(), userId: message.author.id, userName: message.author.displayName, guildId: guild.id });
         await linkCommand.handle(message.guild, commandArguments, message);
         return;
       }
@@ -305,6 +315,7 @@ client.once("ready", async () => {
       }
 
       logger.info(`[messageCommand] ${message.author.displayName} used !${commandName}`);
+      logger.command({ type: 'message', command: message.content.trim(), userId: message.author.id, userName: message.author.displayName, guildId: guild.id });
       (<CommandMessageType>command).class.handle(guild, commandArguments, message);
     }
   });
@@ -325,6 +336,7 @@ client.once("ready", async () => {
     if (interaction.isModalSubmit()) {
       if (interaction.customId === ADD_MODAL_CUSTOM_ID) {
         logger.info(`[modal] ${interaction.user.globalName} submitted links-add modal`);
+        logger.command({ type: 'modal', command: `${interaction.customId} url:${interaction.fields.getTextInputValue('links-add-url').trim()} types:${interaction.fields.getTextInputValue('links-add-types').trim()}`, userId: interaction.user.id, userName: interaction.user.globalName ?? interaction.user.username, guildId: interaction.guildId });
         try {
           await LinksCommand.handleAddModal(interaction);
         } catch (error) {
@@ -336,6 +348,7 @@ client.once("ready", async () => {
     }
 
     if (interaction.isStringSelectMenu()) {
+      logger.command({ type: 'selectMenu', command: `${interaction.customId} values:${interaction.values.join(',')}`, userId: interaction.user.id, userName: interaction.user.globalName ?? interaction.user.username, guildId: interaction.guildId });
       try {
         if (interaction.customId === SHOW_TYPE_SELECT_CUSTOM_ID) {
           logger.info(`[selectMenu] ${interaction.user.globalName} used links show type menu`);
@@ -364,6 +377,7 @@ client.once("ready", async () => {
     }
 
     logger.info(`[interactionCommand] ${interaction.user.globalName} used /${commandName}`);
+    logger.command({ type: 'slash', command: buildSlashCommandLine(interaction), userId: interaction.user.id, userName: interaction.user.globalName ?? interaction.user.username, guildId: interaction.guildId });
     try {
       await (<CommandType>command).class.handle(interaction);
     } catch (error) {

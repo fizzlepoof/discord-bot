@@ -3,6 +3,15 @@ import path from 'path';
 
 const LOG_DIR = path.join(process.cwd(), 'logs');
 const ERROR_LOG = path.join(LOG_DIR, 'error.log');
+const COMMAND_LOG = path.join(LOG_DIR, 'commands.log');
+
+export interface CommandLogEntry {
+  type: 'slash' | 'modal' | 'selectMenu' | 'message' | 'linkType' | 'operator';
+  command: string;
+  userId: string;
+  userName: string | null;
+  guildId: string | null;
+}
 
 fs.mkdirSync(LOG_DIR, { recursive: true });
 
@@ -53,6 +62,14 @@ class Logger {
 
   warn(message: string) {
     this.log("WARN", message);
+  }
+
+  command(entry: CommandLogEntry) {
+    try {
+      fs.appendFileSync(COMMAND_LOG, JSON.stringify({ timestamp: new Date().toISOString(), ...entry }) + '\n');
+    } catch {
+      // never let file I/O break the process
+    }
   }
 
   error(message: any) {
