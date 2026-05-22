@@ -225,12 +225,20 @@ client.once("ready", async () => {
     password: config.content.mqtt.password,
   });
 
-  const buildSlashCommandLine = (interaction: { commandName: string; options: { data: { name: string; value?: unknown }[] } }): string => {
-    const opts = interaction.options.data
-      .filter(o => o.value !== undefined && o.value !== null)
-      .map(o => `${o.name}:${o.value}`)
-      .join(' ');
-    return opts ? `/${interaction.commandName} ${opts}` : `/${interaction.commandName}`;
+  const buildSlashCommandLine = (interaction: { commandName: string; options: { data: { name: string; type?: number; value?: unknown; options?: { name: string; value?: unknown }[] }[] } }): string => {
+    const parts = [`/${interaction.commandName}`];
+    for (const opt of interaction.options.data) {
+      // Subcommand (type 1) or SubcommandGroup (type 2): push name then nested options
+      if (opt.type === 1 || opt.type === 2) {
+        parts.push(opt.name);
+        for (const sub of opt.options ?? []) {
+          if (sub.value !== undefined && sub.value !== null) parts.push(`${sub.name}:${sub.value}`);
+        }
+      } else if (opt.value !== undefined && opt.value !== null) {
+        parts.push(`${opt.name}:${opt.value}`);
+      }
+    }
+    return parts.join(' ');
   };
 
   const getCommand = (commandName: string): CommandType | undefined => {

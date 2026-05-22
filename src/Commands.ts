@@ -34,6 +34,7 @@ export type OptionType = {
   description: string;
   required?: boolean;
   choices?: { name: string; value: string }[];
+  options?: OptionType[];
 }
 
 export const messageCommands: CommandMessageType[] = [
@@ -108,22 +109,48 @@ export const commands: CommandType[] = [
     class: new LinksCommand,
     options: [
       {
-        name: "command",
-        type: ApplicationCommandOptionType.String,
-        description: "The action to perform",
-        required: true,
-        choices: [
-          { name: "list",   value: "list" },
-          { name: "show",   value: "show" },
-          { name: "add",    value: "add" },
-          { name: "remove", value: "remove" },
+        name: "list",
+        type: ApplicationCommandOptionType.Subcommand,
+        description: "List all available link types",
+      },
+      {
+        name: "show",
+        type: ApplicationCommandOptionType.Subcommand,
+        description: "Show links for a type",
+        options: [
+          {
+            name: "type",
+            type: ApplicationCommandOptionType.String,
+            description: "The link type to show",
+            required: false,
+          },
         ],
       },
       {
-        name: "type",
-        type: ApplicationCommandOptionType.String,
-        description: "Link type(s), comma-separated (e.g. antenna,cable)",
-        required: false,
+        name: "add",
+        type: ApplicationCommandOptionType.Subcommand,
+        description: "Add one or more links",
+        options: [
+          {
+            name: "type",
+            type: ApplicationCommandOptionType.String,
+            description: "Link type(s), comma-separated (e.g. antenna,cable)",
+            required: false,
+          },
+        ],
+      },
+      {
+        name: "remove",
+        type: ApplicationCommandOptionType.Subcommand,
+        description: "Remove links from a type",
+        options: [
+          {
+            name: "type",
+            type: ApplicationCommandOptionType.String,
+            description: "Link type(s), comma-separated (e.g. antenna,cable)",
+            required: false,
+          },
+        ],
       },
     ],
   },

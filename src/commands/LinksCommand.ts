@@ -29,11 +29,11 @@ export default class LinksCommand extends Command {
     }
 
     public async handle(interaction: ChatInputCommandInteraction<CacheType>): Promise<void> {
-        const command = interaction.options.getString('command', true);
+        const subcommand = interaction.options.getSubcommand();
         const typeStr = interaction.options.getString('type');
         const guildId = interaction.guildId!;
 
-        switch (command) {
+        switch (subcommand) {
             case 'list':   return this.list(interaction, guildId);
             case 'show':   return this.show(interaction, typeStr, guildId);
             case 'add':    return this.add(interaction, typeStr);
