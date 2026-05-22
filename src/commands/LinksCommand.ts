@@ -195,8 +195,8 @@ export default class LinksCommand extends Command {
 
         const urlInput = new TextInputBuilder()
             .setCustomId('links-add-url')
-            .setLabel('URL')
-            .setStyle(TextInputStyle.Short)
+            .setLabel('URL(s) — one per line')
+            .setStyle(TextInputStyle.Paragraph)
             .setRequired(true);
 
         const typesInput = new TextInputBuilder()
@@ -220,50 +220,59 @@ export default class LinksCommand extends Command {
 
     static async handleAddModal(interaction: ModalSubmitInteraction): Promise<void> {
         const guildId = interaction.guildId!;
-        const url = interaction.fields.getTextInputValue('links-add-url').trim();
+        const urls = interaction.fields.getTextInputValue('links-add-url')
+            .split('\n').map((u) => u.trim()).filter(Boolean);
         const typeStr = interaction.fields.getTextInputValue('links-add-types').trim();
 
-        if (!url || !typeStr) {
-            await interaction.reply({ content: 'URL and type(s) are required.', flags: MessageFlags.Ephemeral });
+        if (urls.length === 0 || !typeStr) {
+            await interaction.reply({ content: 'URL(s) and type(s) are required.', flags: MessageFlags.Ephemeral });
             return;
         }
 
         const types = typeStr.split(',').map((t) => t.trim().toLowerCase()).filter(Boolean);
 
-        const link = await meshDB.client.links.upsert({
-            where: { guildId_url: { guildId, url } },
-            create: { guildId, url },
-            update: {},
-        });
+        const addedUrls: string[] = [];
+        const skippedUrls: string[] = [];
 
-        const added: string[] = [];
-        const skipped: string[] = [];
-
-        for (const typeName of types) {
-            const linkType = await meshDB.client.linkType.upsert({
-                where: { guildId_name: { guildId, name: typeName } },
-                create: { guildId, name: typeName },
+        for (const url of urls) {
+            const link = await meshDB.client.links.upsert({
+                where: { guildId_url: { guildId, url } },
+                create: { guildId, url },
                 update: {},
             });
 
-            const existing = await meshDB.client.linkTypeAssignment.findUnique({
-                where: { linkId_typeId: { linkId: link.id, typeId: linkType.id } },
-            });
-
-            if (existing) {
-                skipped.push(typeName);
-            } else {
-                await meshDB.client.linkTypeAssignment.create({
-                    data: { linkId: link.id, typeId: linkType.id },
+            let anyAdded = false;
+            for (const typeName of types) {
+                const linkType = await meshDB.client.linkType.upsert({
+                    where: { guildId_name: { guildId, name: typeName } },
+                    create: { guildId, name: typeName },
+                    update: {},
                 });
-                linkTypeCache.add(typeName);
-                added.push(typeName);
+
+                const existing = await meshDB.client.linkTypeAssignment.findUnique({
+                    where: { linkId_typeId: { linkId: link.id, typeId: linkType.id } },
+                });
+
+                if (!existing) {
+                    await meshDB.client.linkTypeAssignment.create({
+                        data: { linkId: link.id, typeId: linkType.id },
+                    });
+                    linkTypeCache.add(typeName);
+                    anyAdded = true;
+                }
+            }
+
+            if (anyAdded) {
+                addedUrls.push(url);
+            } else {
+                skippedUrls.push(url);
             }
         }
 
+        const typeLabels = types.map((t) => `\`!${t}\``).join(', ');
         const lines: string[] = [];
-        if (added.length > 0)   lines.push(`Added \`${url}\` to: ${added.map((t) => `\`!${t}\``).join(', ')}`);
-        if (skipped.length > 0) lines.push(`Already assigned: ${skipped.map((t) => `\`!${t}\``).join(', ')}`);
+        if (addedUrls.length > 0)   lines.push(`Added to ${typeLabels}:\n${addedUrls.map((u) => `- \`${u}\``).join('\n')}`);
+        if (skippedUrls.length > 0) lines.push(`Already assigned:\n${skippedUrls.map((u) => `- \`${u}\``).join('\n')}`);
 
         await interaction.reply({ content: lines.join('\n') || 'No changes made.' });
     }
