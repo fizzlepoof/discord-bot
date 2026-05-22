@@ -6,7 +6,7 @@ const ERROR_LOG = path.join(LOG_DIR, 'error.log');
 const COMMAND_LOG = path.join(LOG_DIR, 'commands.log');
 
 export interface CommandLogEntry {
-  type: 'slash' | 'modal' | 'selectMenu' | 'message' | 'linkType' | 'operator';
+  type: 'slash' | 'modal' | 'selectMenu' | 'button' | 'message' | 'linkType' | 'operator';
   command: string;
   userId: string;
   userName: string | null;

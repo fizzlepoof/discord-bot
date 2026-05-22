@@ -1,5 +1,8 @@
 import {
     ActionRowBuilder,
+    ButtonBuilder,
+    ButtonInteraction,
+    ButtonStyle,
     CacheType,
     ChatInputCommandInteraction,
     EmbedBuilder,
@@ -21,6 +24,9 @@ export const REMOVE_CUSTOM_ID_PREFIX = 'links-remove:';
 export const ADD_MODAL_CUSTOM_ID = 'links-add';
 export const SHOW_TYPE_SELECT_CUSTOM_ID = 'links-show-type';
 export const REMOVE_TYPE_SELECT_CUSTOM_ID = 'links-remove-type';
+export const LIST_PAGE_CUSTOM_ID_PREFIX = 'links-list:page:';
+
+const LIST_PAGE_SIZE = 25;
 
 export default class LinksCommand extends Command {
 
@@ -120,33 +126,65 @@ export default class LinksCommand extends Command {
     // -------------------------------------------------------------------------
 
     private async list(interaction: ChatInputCommandInteraction, guildId: string): Promise<void> {
+        const total = await meshDB.client.linkType.count({ where: { guildId } });
+
+        if (total === 0) {
+            await interaction.reply({ content: 'No link types have been configured yet.', flags: MessageFlags.Ephemeral });
+            return;
+        }
+
+        await interaction.reply(await LinksCommand.buildListPage(guildId, 0));
+    }
+
+    static async handleListPage(interaction: ButtonInteraction): Promise<void> {
+        const page = parseInt(interaction.customId.slice(LIST_PAGE_CUSTOM_ID_PREFIX.length), 10);
+        const guildId = interaction.guildId!;
+        await interaction.update(await LinksCommand.buildListPage(guildId, page));
+    }
+
+    private static async buildListPage(guildId: string, page: number): Promise<{
+        embeds: EmbedBuilder[];
+        components: ActionRowBuilder<StringSelectMenuBuilder | ButtonBuilder>[];
+    }> {
         const types = await meshDB.client.linkType.findMany({
             where: { guildId },
             select: { name: true },
             orderBy: { name: 'asc' },
         });
 
-        if (types.length === 0) {
-            await interaction.reply({ content: 'No link types have been configured yet.', flags: MessageFlags.Ephemeral });
-            return;
-        }
+        const totalPages = Math.max(1, Math.ceil(types.length / LIST_PAGE_SIZE));
+        const safePage = Math.max(0, Math.min(page, totalPages - 1));
+        const pageTypes = types.slice(safePage * LIST_PAGE_SIZE, (safePage + 1) * LIST_PAGE_SIZE);
 
         const embed = new EmbedBuilder()
             .setTitle('Available Link Types')
-            .setDescription(types.map((t) => `\`!${t.name}\``).join('\n'));
-
-        const options = types.slice(0, 25).map((t) =>
-            new StringSelectMenuOptionBuilder().setLabel(t.name).setValue(t.name)
-        );
+            .setDescription(pageTypes.map((t) => `\`!${t.name}\``).join('\n'))
+            .setFooter({ text: totalPages > 1 ? `Page ${safePage + 1} of ${totalPages} · ${types.length} types total` : `${types.length} type${types.length === 1 ? '' : 's'}` });
 
         const select = new StringSelectMenuBuilder()
             .setCustomId(SHOW_TYPE_SELECT_CUSTOM_ID)
             .setPlaceholder('Select a type to view its links')
-            .addOptions(options);
+            .addOptions(pageTypes.map((t) => new StringSelectMenuOptionBuilder().setLabel(t.name).setValue(t.name)));
 
-        const row = new ActionRowBuilder<StringSelectMenuBuilder>().addComponents(select);
+        const components: ActionRowBuilder<StringSelectMenuBuilder | ButtonBuilder>[] = [
+            new ActionRowBuilder<StringSelectMenuBuilder>().addComponents(select),
+        ];
 
-        await interaction.reply({ embeds: [embed], components: [row] });
+        if (totalPages > 1) {
+            const prev = new ButtonBuilder()
+                .setCustomId(`${LIST_PAGE_CUSTOM_ID_PREFIX}${safePage - 1}`)
+                .setLabel('← Previous')
+                .setStyle(ButtonStyle.Secondary)
+                .setDisabled(safePage === 0);
+            const next = new ButtonBuilder()
+                .setCustomId(`${LIST_PAGE_CUSTOM_ID_PREFIX}${safePage + 1}`)
+                .setLabel('Next →')
+                .setStyle(ButtonStyle.Secondary)
+                .setDisabled(safePage === totalPages - 1);
+            components.push(new ActionRowBuilder<ButtonBuilder>().addComponents(prev, next));
+        }
+
+        return { embeds: [embed], components };
     }
 
     private async show(interaction: ChatInputCommandInteraction, typeStr: string | null, guildId: string): Promise<void> {

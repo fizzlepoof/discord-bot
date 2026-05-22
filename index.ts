@@ -34,7 +34,7 @@ import { DiscordError } from "errors/error";
 import { NodeError } from "errors/NodeError";
 import HelpCommand from "./src/commands/HelpCommand";
 import linkTypeCache from "./src/cache/LinkTypeCache";
-import LinksCommand, { ADD_MODAL_CUSTOM_ID, REMOVE_CUSTOM_ID_PREFIX, REMOVE_TYPE_SELECT_CUSTOM_ID, SHOW_TYPE_SELECT_CUSTOM_ID } from "./src/commands/LinksCommand";
+import LinksCommand, { ADD_MODAL_CUSTOM_ID, LIST_PAGE_CUSTOM_ID_PREFIX, REMOVE_CUSTOM_ID_PREFIX, REMOVE_TYPE_SELECT_CUSTOM_ID, SHOW_TYPE_SELECT_CUSTOM_ID } from "./src/commands/LinksCommand";
 
 // generate a pseduo uuid kinda thing to use as an instance id
 const INSTANCE_ID = (() => {
@@ -338,6 +338,20 @@ client.once("ready", async () => {
     }
 
   if (!config.hasGuild(guild.id)) {
+      return;
+    }
+
+    if (interaction.isButton()) {
+      logger.command({ type: 'button', command: interaction.customId, userId: interaction.user.id, userName: interaction.user.globalName ?? interaction.user.username, guildId: interaction.guildId });
+      if (interaction.customId.startsWith(LIST_PAGE_CUSTOM_ID_PREFIX)) {
+        logger.info(`[button] ${interaction.user.globalName} navigated links list`);
+        try {
+          await LinksCommand.handleListPage(interaction);
+        } catch (error) {
+          logger.error(`[button] ${error instanceof Error ? error.stack : error}`);
+          await interaction.update({ content: 'Something went wrong.', components: [] });
+        }
+      }
       return;
     }
 
