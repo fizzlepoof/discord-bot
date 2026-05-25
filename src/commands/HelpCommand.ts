@@ -33,7 +33,7 @@ export default class HelpCommand extends Command {
 
         if (fields.length === 0) {
             await interaction.reply({
-                content: `\`/${command}\` is UI-driven — just run the command to get started.`,
+                content: `\`/${command}\` is UI-driven. Run the command to get started.`,
                 flags: MessageFlags.Ephemeral,
             });
             return;
