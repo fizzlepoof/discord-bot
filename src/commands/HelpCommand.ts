@@ -31,6 +31,14 @@ export default class HelpCommand extends Command {
 
         const fields: APIEmbedField[] = commandClass.getHelpFields();
 
+        if (fields.length === 0) {
+            await interaction.reply({
+                content: `\`/${command}\` is UI-driven — just run the command to get started.`,
+                flags: MessageFlags.Ephemeral,
+            });
+            return;
+        }
+
         const pagination = new Pagination(interaction);
         pagination.setFields(fields);
         pagination.setTitle(`Help Guide: /${command}`);
