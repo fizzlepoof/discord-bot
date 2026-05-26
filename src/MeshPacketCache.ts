@@ -30,6 +30,12 @@ export type MeshPlatform = 'meshtastic' | 'meshcore';
 /**
  * Interface representing the structure of a service envelope.
  */
+export interface AdvertMeta {
+  publicKey: string;
+  nodeName: string | null;
+  isNewNode: boolean;
+}
+
 export interface ServiceEnvelope {
   packet: MeshPacket;
   mqttTime: Date;
@@ -40,6 +46,8 @@ export interface ServiceEnvelope {
   platform: MeshPlatform;
   contentHash?: string;
   pathHashes?: string[];
+  packetType?: 'advert';
+  advertMeta?: AdvertMeta;
 }
 
 /**

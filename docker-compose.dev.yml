@@ -12,6 +12,7 @@ services:
       - ./config.json:/app/config.json
     environment:
       - DATABASE_URL=${DATABASE_URL}
+      - RELOAD_COMMANDS=${RELOAD_COMMANDS}
     restart: always
     networks:
       - web

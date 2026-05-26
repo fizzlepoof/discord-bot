@@ -24,7 +24,7 @@ import MeshPacketCache, {
 import meshRedis from "./src/MeshRedis";
 import meshDB from "./src/MeshDB";
 import config from "./src/Config";
-import logger from "./src/Logger";
+import logger, { CommandLogEntry } from "./src/Logger";
 import { CommandMessageType, CommandType, commands, messageCommands } from "./src/Commands";
 import { Platform as MqttPlatform } from "./src/mqtt/Platform";
 import { Platform as MessagePlatform } from "./src/processor/Platform";
@@ -33,6 +33,8 @@ import { loadOperatorCommand } from "./src/commands/operator/OperatorCommandLoad
 import { DiscordError } from "errors/error";
 import { NodeError } from "errors/NodeError";
 import HelpCommand from "./src/commands/HelpCommand";
+import linkTypeCache from "./src/cache/LinkTypeCache";
+import LinksCommand, { ADD_MODAL_CUSTOM_ID, LIST_PAGE_CUSTOM_ID_PREFIX, REMOVE_CUSTOM_ID_PREFIX, REMOVE_TYPE_SELECT_CUSTOM_ID, SHOW_TYPE_SELECT_CUSTOM_ID } from "./src/commands/LinksCommand";
 
 // generate a pseduo uuid kinda thing to use as an instance id
 const INSTANCE_ID = (() => {
@@ -74,6 +76,12 @@ const client: Client = new Client({
 await config.init();
 await meshRedis.init(config.content?.redis.dsn);
 await meshDB.init();
+
+const linkTypeRows = await meshDB.client.linkType.findMany({
+  select: { name: true },
+});
+linkTypeCache.seed(linkTypeRows.map((r) => r.name));
+logger.info(`Loaded ${linkTypeRows.length} link type(s) into cache`);
 
 const rest = new REST({ version: "10" }).setToken(config.content.discord.token);
 
@@ -217,6 +225,22 @@ client.once("ready", async () => {
     password: config.content.mqtt.password,
   });
 
+  const buildSlashCommandLine = (interaction: { commandName: string; options: { data: { name: string; type?: number; value?: unknown; options?: { name: string; value?: unknown }[] }[] } }): string => {
+    const parts = [`/${interaction.commandName}`];
+    for (const opt of interaction.options.data) {
+      // Subcommand (type 1) or SubcommandGroup (type 2): push name then nested options
+      if (opt.type === 1 || opt.type === 2) {
+        parts.push(opt.name);
+        for (const sub of opt.options ?? []) {
+          if (sub.value !== undefined && sub.value !== null) parts.push(`${sub.name}:${sub.value}`);
+        }
+      } else if (opt.value !== undefined && opt.value !== null) {
+        parts.push(`${opt.name}:${opt.value}`);
+      }
+    }
+    return parts.join(' ');
+  };
+
   const getCommand = (commandName: string): CommandType | undefined => {
     return commands.filter((command: CommandType) => command.name === commandName)
       .pop();
@@ -228,12 +252,7 @@ client.once("ready", async () => {
   }
 
   const getLinkCommand = (commandName: string): LinkCommandMessage | undefined => {
-    let hasCommand = config.content?.availableLinkTypes.includes(commandName);
-
-    if (!hasCommand) {
-      return undefined;
-    }
-
+    if (!linkTypeCache.has(commandName)) return undefined;
     return new LinkCommandMessage(commandName);
   }
 
@@ -258,6 +277,7 @@ client.once("ready", async () => {
       const args = parts.slice(1);
 
       logger.info(`[operator] ${message.author.globalName ?? message.author.id} used ${commandName}`);
+      logger.command({ type: 'operator', command: [commandName, ...args].join(' '), userId: message.author.id, userName: message.author.globalName ?? message.author.username, guildId: null });
       const command = await loadOperatorCommand(commandName);
       if (command === null) {
         await message.reply(`Unknown command: \`${commandName}\``);
@@ -291,6 +311,7 @@ client.once("ready", async () => {
       const linkCommand: LinkCommandMessage | undefined = getLinkCommand(commandName);
       if (linkCommand !== undefined) {
         logger.info(`[linkCommand] ${message.author.displayName} used !${commandName}`);
+        logger.command({ type: 'linkType', command: message.content.trim(), userId: message.author.id, userName: message.author.displayName, guildId: guild.id });
         await linkCommand.handle(message.guild, commandArguments, message);
         return;
       }
@@ -302,6 +323,7 @@ client.once("ready", async () => {
       }
 
       logger.info(`[messageCommand] ${message.author.displayName} used !${commandName}`);
+      logger.command({ type: 'message', command: message.content.trim(), userId: message.author.id, userName: message.author.displayName, guildId: guild.id });
       (<CommandMessageType>command).class.handle(guild, commandArguments, message);
     }
   });
@@ -319,6 +341,54 @@ client.once("ready", async () => {
       return;
     }
 
+    if (interaction.isButton()) {
+      logger.command({ type: 'button', command: interaction.customId, userId: interaction.user.id, userName: interaction.user.globalName ?? interaction.user.username, guildId: interaction.guildId });
+      if (interaction.customId.startsWith(LIST_PAGE_CUSTOM_ID_PREFIX)) {
+        logger.info(`[button] ${interaction.user.globalName} navigated links list`);
+        try {
+          await LinksCommand.handleListPage(interaction);
+        } catch (error) {
+          logger.error(`[button] ${error instanceof Error ? error.stack : error}`);
+          await interaction.update({ content: 'Something went wrong.', components: [] });
+        }
+      }
+      return;
+    }
+
+    if (interaction.isModalSubmit()) {
+      if (interaction.customId === ADD_MODAL_CUSTOM_ID) {
+        logger.info(`[modal] ${interaction.user.globalName} submitted links-add modal`);
+        logger.command({ type: 'modal', command: `${interaction.customId} url:${interaction.fields.getTextInputValue('links-add-url').trim()} types:${interaction.fields.getTextInputValue('links-add-types').trim()}`, userId: interaction.user.id, userName: interaction.user.globalName ?? interaction.user.username, guildId: interaction.guildId });
+        try {
+          await LinksCommand.handleAddModal(interaction);
+        } catch (error) {
+          logger.error(`[modal] ${error instanceof Error ? error.stack : error}`);
+          await interaction.reply({ content: 'Something went wrong adding the link.', flags: MessageFlags.Ephemeral });
+        }
+      }
+      return;
+    }
+
+    if (interaction.isStringSelectMenu()) {
+      logger.command({ type: 'selectMenu', command: `${interaction.customId} values:${interaction.values.join(',')}`, userId: interaction.user.id, userName: interaction.user.globalName ?? interaction.user.username, guildId: interaction.guildId });
+      try {
+        if (interaction.customId === SHOW_TYPE_SELECT_CUSTOM_ID) {
+          logger.info(`[selectMenu] ${interaction.user.globalName} used links show type menu`);
+          await LinksCommand.handleShowTypeSelection(interaction);
+        } else if (interaction.customId === REMOVE_TYPE_SELECT_CUSTOM_ID) {
+          logger.info(`[selectMenu] ${interaction.user.globalName} used links remove type menu`);
+          await LinksCommand.handleRemoveTypeSelection(interaction);
+        } else if (interaction.customId.startsWith(REMOVE_CUSTOM_ID_PREFIX)) {
+          logger.info(`[selectMenu] ${interaction.user.globalName} used links remove url menu`);
+          await LinksCommand.handleRemoveSelection(interaction);
+        }
+      } catch (error) {
+        logger.error(`[selectMenu] ${error instanceof Error ? error.stack : error}`);
+        await interaction.update({ content: 'Something went wrong.', components: [] });
+      }
+      return;
+    }
+
     if (!interaction.isChatInputCommand()) return;
 
     const commandName: string = interaction.commandName;
@@ -329,6 +399,7 @@ client.once("ready", async () => {
     }
 
     logger.info(`[interactionCommand] ${interaction.user.globalName} used /${commandName}`);
+    logger.command({ type: 'slash', command: buildSlashCommandLine(interaction), userId: interaction.user.id, userName: interaction.user.globalName ?? interaction.user.username, guildId: interaction.guildId });
     try {
       await (<CommandType>command).class.handle(interaction);
     } catch (error) {
@@ -356,6 +427,12 @@ client.once("ready", async () => {
     const packetGroups = meshPacketCache.getDirtyPacketGroups();
 
     packetGroups.forEach((packetGroup: PacketGroup) => {
+      if (packetGroup.serviceEnvelopes[0].packetType === 'advert') {
+        logger.info(`[packetProcessing] Processing advert group: ${packetGroup.id} (${packetGroup.serviceEnvelopes.length} observer(s))`);
+        MessagePlatform.routeAdvert(packetGroup, client);
+        return;
+      }
+
       if (packetGroup.serviceEnvelopes[0].packet?.decoded?.portnum === 3) {
         logger.info("[packetProcessing] Processing packet group: " + packetGroup.id + " POSITION");
       } else {

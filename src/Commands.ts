@@ -13,7 +13,7 @@ import WhoisMessageCommand from "@/commands/message/WhoisMessageCommand";
 // import PositionCommand from "@commands/PositionCommand";
 import { Flags } from "Flags";
 import FlagCommand from "@commands/FlagCommand";
-import LinksMessageCommand from "@commands/message/LinksMessageCommand";
+import LinksCommand from "@commands/LinksCommand";
 
 export type CommandType = {
   name: string;
@@ -34,6 +34,7 @@ export type OptionType = {
   description: string;
   required?: boolean;
   choices?: { name: string; value: string }[];
+  options?: OptionType[];
 }
 
 export const messageCommands: CommandMessageType[] = [
@@ -47,11 +48,6 @@ export const messageCommands: CommandMessageType[] = [
     description: "View information for a node that has been seen by an MQTT gateway",
     class: new WhoisMessageCommand
   },
-  {
-    name: "links",
-    description: "Show all available link commands",
-    class: new LinksMessageCommand
-  }
 ];
 
 export const commands: CommandType[] = [
@@ -104,6 +100,57 @@ export const commands: CommandType[] = [
         type: ApplicationCommandOptionType.User,
         description: "The user to lookup nodes for",
         required: false,
+      },
+    ],
+  },
+  {
+    name: "links",
+    description: "Manage and browse saved link types",
+    class: new LinksCommand,
+    options: [
+      {
+        name: "list",
+        type: ApplicationCommandOptionType.Subcommand,
+        description: "List all available link types",
+      },
+      {
+        name: "show",
+        type: ApplicationCommandOptionType.Subcommand,
+        description: "Show links for a type",
+        options: [
+          {
+            name: "type",
+            type: ApplicationCommandOptionType.String,
+            description: "The link type to show",
+            required: false,
+          },
+        ],
+      },
+      {
+        name: "add",
+        type: ApplicationCommandOptionType.Subcommand,
+        description: "Add one or more links",
+        options: [
+          {
+            name: "type",
+            type: ApplicationCommandOptionType.String,
+            description: "Link type(s), comma-separated (e.g. antenna,cable)",
+            required: false,
+          },
+        ],
+      },
+      {
+        name: "remove",
+        type: ApplicationCommandOptionType.Subcommand,
+        description: "Remove links from a type",
+        options: [
+          {
+            name: "type",
+            type: ApplicationCommandOptionType.String,
+            description: "Link type(s), comma-separated (e.g. antenna,cable)",
+            required: false,
+          },
+        ],
       },
     ],
   },

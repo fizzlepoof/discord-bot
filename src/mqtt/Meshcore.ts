@@ -26,7 +26,7 @@ export class Meshcore extends Platform {
     if (payload.type === 'PACKET' && packetType === PayloadType.GroupText) {
       await this.handleGroupText(topic, payload);
     } else if (payload.type === 'PACKET' && packetType === PayloadType.Advert) {
-      await this.handleAdvert(payload);
+      await this.handleAdvert(topic, payload);
     } else if (topic.endsWith('/status') && payload.origin_id) {
       await this.handleStatus(payload);
     }
@@ -34,6 +34,14 @@ export class Meshcore extends Platform {
 
   private async handleGroupText(topic: string, payload: any): Promise<void> {
     if (payload.direction === 'tx') return;
+
+    const observerId = (payload.origin_id as string).toLowerCase();
+    const observerName: string | null = payload.origin ?? null;
+    await meshDB.client.node.upsert({
+      where: { hexId: observerId },
+      update: { longName: observerName },
+      create: { hexId: observerId, longName: observerName, platform: 'meshcore' },
+    });
 
     const channelKeys: Record<string, string> = config.content.meshcore?.channels ?? {};
     let decoded = false;
@@ -126,11 +134,13 @@ export class Meshcore extends Platform {
     }
   }
 
-  private async handleAdvert(payload: any): Promise<void> {
+  private async handleAdvert(topic: string, payload: any): Promise<void> {
     let publicKey: string;
     let nodeName: string | null = null;
     let locationLat: number | null = null;
     let locationLon: number | null = null;
+    let pathHashes: string[] | undefined;
+
     try {
       const packet = MeshCoreDecoder.decode(payload.raw);
       if (packet.payload.raw.length < 64) throw new Error('advert payload too short');
@@ -141,6 +151,7 @@ export class Meshcore extends Platform {
         locationLat = appData.location.latitude;
         locationLon = appData.location.longitude;
       }
+      pathHashes = (packet.path as string[] | undefined) ?? undefined;
     } catch {
       if (!payload.origin_id) {
         logger.warn('[meshcore] advert: binary decode failed and no origin_id fallback');
@@ -148,6 +159,7 @@ export class Meshcore extends Platform {
       }
       publicKey = payload.origin_id.toLowerCase();
     }
+
     const timestamp = Date.now() / 1000;
 
     if (locationLat !== null && locationLon !== null) {
@@ -165,9 +177,54 @@ export class Meshcore extends Platform {
       create: { hexId: publicKey, longName: nodeName, platform: 'meshcore' },
     });
 
-    if (!existingNode && nodeName && config.content.meshcore?.announceAdverts && this.discordClient) {
-      await MeshcoreProcessor.announceNewNode(this.discordClient, publicKey, nodeName, 0, timestamp);
+    if (!config.content.meshcore?.announceAdverts || !this.discordClient) return;
+
+    const hash = (payload.hash as string | undefined)?.toLowerCase();
+
+    // No hash (e.g. tx-direction packets): announce immediately with whatever path we have
+    if (!hash) {
+      if (!existingNode && nodeName) {
+        const resolvedPath = await MeshcoreProcessor.resolvePathHashes(pathHashes ?? []);
+        await MeshcoreProcessor.announceNewNode(this.discordClient, publicKey, nodeName, resolvedPath, timestamp);
+      }
+      return;
     }
+
+    const isNewNode = !existingNode;
+    const packetId = parseInt(hash.slice(0, 8), 16);
+    const alreadyPending = this.meshPacketCache.exists(packetId);
+
+    // Only accumulate if this is a new node or another observer of an already-pending advert
+    if (!isNewNode && !alreadyPending) return;
+
+    const envelope: MeshServiceEnvelope = {
+      packet: {
+        from: 0,
+        to: 0xFFFFFFFF,
+        channel: 0,
+        encrypted: Buffer.alloc(0),
+        id: packetId,
+        rxTime: timestamp,
+        rxSnr: parseFloat(payload.SNR ?? '0'),
+        hopLimit: 0,
+        hopStart: 0,
+        wantAck: false,
+        rxRssi: parseInt(payload.RSSI ?? '0'),
+        decoded: { portnum: 0, payload: Buffer.alloc(0) },
+      },
+      mqttTime: new Date(),
+      channelId: '',
+      gatewayId: (payload.origin_id as string | undefined)?.toLowerCase() ?? publicKey,
+      topic,
+      mqttServer: config.content.mqtt.host,
+      platform: 'meshcore',
+      contentHash: hash,
+      pathHashes,
+      packetType: 'advert',
+      advertMeta: { publicKey, nodeName, isNewNode },
+    };
+
+    this.addToCache(envelope, topic);
   }
 
   private async handleStatus(payload: any): Promise<void> {
