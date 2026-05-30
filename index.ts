@@ -34,7 +34,7 @@ import { DiscordError } from "errors/error";
 import { NodeError } from "errors/NodeError";
 import HelpCommand from "./src/commands/HelpCommand";
 import linkTypeCache from "./src/cache/LinkTypeCache";
-import LinksCommand, { ADD_MODAL_CUSTOM_ID, LIST_PAGE_CUSTOM_ID_PREFIX, REMOVE_CUSTOM_ID_PREFIX, REMOVE_TYPE_SELECT_CUSTOM_ID, SHOW_TYPE_SELECT_CUSTOM_ID } from "./src/commands/LinksCommand";
+import LinksCommand, { ADD_MODAL_CUSTOM_ID, LIST_PAGE_CUSTOM_ID_PREFIX, LIST_TYPE_SELECT_CUSTOM_ID, REMOVE_CUSTOM_ID_PREFIX, REMOVE_TYPE_SELECT_CUSTOM_ID, SHOW_TYPE_SELECT_CUSTOM_ID } from "./src/commands/LinksCommand";
 
 // generate a pseduo uuid kinda thing to use as an instance id
 const INSTANCE_ID = (() => {
@@ -372,7 +372,10 @@ client.once("ready", async () => {
     if (interaction.isStringSelectMenu()) {
       logger.command({ type: 'selectMenu', command: `${interaction.customId} values:${interaction.values.join(',')}`, userId: interaction.user.id, userName: interaction.user.globalName ?? interaction.user.username, guildId: interaction.guildId });
       try {
-        if (interaction.customId === SHOW_TYPE_SELECT_CUSTOM_ID) {
+        if (interaction.customId === LIST_TYPE_SELECT_CUSTOM_ID) {
+          logger.info(`[selectMenu] ${interaction.user.globalName} used links list type menu`);
+          await LinksCommand.handleListTypeSelection(interaction);
+        } else if (interaction.customId === SHOW_TYPE_SELECT_CUSTOM_ID) {
           logger.info(`[selectMenu] ${interaction.user.globalName} used links show type menu`);
           await LinksCommand.handleShowTypeSelection(interaction);
         } else if (interaction.customId === REMOVE_TYPE_SELECT_CUSTOM_ID) {
