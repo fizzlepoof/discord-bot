@@ -71,6 +71,10 @@ export default class LinksCommand extends Command {
             await interaction.update({ content: `No links found for \`!${typeName}\`.`, embeds: [], components: [] });
             return;
         }
+        embed.setAuthor({
+            name: interaction.user.displayName,
+            iconURL: interaction.user.avatarURL() ?? undefined,
+        });
         await interaction.update({ content: 'Posted to channel.', embeds: [], components: [] });
         await interaction.followUp({ embeds: [embed] });
     }
