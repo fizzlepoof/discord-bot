@@ -37,6 +37,7 @@ import linkTypeCache from "./src/cache/LinkTypeCache";
 import LinksCommand, { ADD_MODAL_CUSTOM_ID, LIST_PAGE_CUSTOM_ID_PREFIX, LIST_TYPE_SELECT_CUSTOM_ID, REMOVE_CUSTOM_ID_PREFIX, REMOVE_TYPE_SELECT_CUSTOM_ID, SHOW_TYPE_SELECT_CUSTOM_ID } from "./src/commands/LinksCommand";
 import LinkNodeCommand, { LINKNODE_MODAL_CUSTOM_ID } from "./src/commands/LinkNodeCommand";
 import UnlinkNodeCommand, { UNLINKNODE_SELECT_CUSTOM_ID } from "./src/commands/UnlinkNodeCommand";
+import FlagCommand, { FLAGS_NODE_SELECT_CUSTOM_ID, FLAGS_TOGGLE_CUSTOM_ID_PREFIX } from "./src/commands/FlagCommand";
 
 // generate a pseduo uuid kinda thing to use as an instance id
 const INSTANCE_ID = (() => {
@@ -344,27 +345,33 @@ client.once("ready", async () => {
     }
 
     if (interaction.isAutocomplete()) {
-      if (interaction.commandName === 'linknode') {
-        try {
+      try {
+        if (interaction.commandName === 'linknode') {
           await LinkNodeCommand.handleAutocomplete(interaction);
-        } catch (error) {
-          logger.error(`[autocomplete] ${error instanceof Error ? error.stack : error}`);
-          await interaction.respond([]);
+        } else if (interaction.commandName === 'flags') {
+          await FlagCommand.handleAutocomplete(interaction);
         }
+      } catch (error) {
+        logger.error(`[autocomplete] ${error instanceof Error ? error.stack : error}`);
+        await interaction.respond([]);
       }
       return;
     }
 
     if (interaction.isButton()) {
       logger.command({ type: 'button', command: interaction.customId, userId: interaction.user.id, userName: interaction.user.globalName ?? interaction.user.username, guildId: interaction.guildId });
-      if (interaction.customId.startsWith(LIST_PAGE_CUSTOM_ID_PREFIX)) {
-        logger.info(`[button] ${interaction.user.globalName} navigated links list`);
-        try {
+      try {
+        if (interaction.customId.startsWith(LIST_PAGE_CUSTOM_ID_PREFIX)) {
+          logger.info(`[button] ${interaction.user.globalName} navigated links list`);
           await LinksCommand.handleListPage(interaction);
-        } catch (error) {
-          logger.error(`[button] ${error instanceof Error ? error.stack : error}`);
-          await interaction.update({ content: 'Something went wrong.', components: [] });
+        } else if (interaction.customId.startsWith(FLAGS_TOGGLE_CUSTOM_ID_PREFIX)) {
+          logger.info(`[button] ${interaction.user.globalName} toggled a flag`);
+          await FlagCommand.handleToggle(interaction);
         }
+      } catch (error) {
+        logger.error(`[button] ${error instanceof Error ? error.stack : error}`);
+        const content = error instanceof DiscordError ? error.message : 'Something went wrong.';
+        await interaction.update({ content, embeds: [], components: [] });
       }
       return;
     }
@@ -411,6 +418,9 @@ client.once("ready", async () => {
         } else if (interaction.customId === UNLINKNODE_SELECT_CUSTOM_ID) {
           logger.info(`[selectMenu] ${interaction.user.globalName} used unlinknode select`);
           await UnlinkNodeCommand.handleSelection(interaction);
+        } else if (interaction.customId === FLAGS_NODE_SELECT_CUSTOM_ID) {
+          logger.info(`[selectMenu] ${interaction.user.globalName} used flags node select`);
+          await FlagCommand.handleNodeSelection(interaction);
         }
       } catch (error) {
         logger.error(`[selectMenu] ${error instanceof Error ? error.stack : error}`);
