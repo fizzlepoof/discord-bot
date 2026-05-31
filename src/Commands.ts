@@ -33,6 +33,7 @@ export type OptionType = {
   type?: ApplicationCommandOptionType;
   description: string;
   required?: boolean;
+  autocomplete?: boolean;
   choices?: { name: string; value: string }[];
   options?: OptionType[];
 }
@@ -60,7 +61,8 @@ export const commands: CommandType[] = [
         name: "nodeid",
         type: ApplicationCommandOptionType.String,
         description: "Meshtastic: 8-char hex (677d3afe) or Meshcore: 64-char public key",
-        required: true,
+        required: false,
+        autocomplete: true,
       },
     ],
   },
@@ -73,7 +75,7 @@ export const commands: CommandType[] = [
         name: "nodeid",
         type: ApplicationCommandOptionType.String,
         description: "Meshtastic: 8-char hex (677d3afe) or Meshcore: 64-char public key",
-        required: true,
+        required: false,
       },
     ],
   },
