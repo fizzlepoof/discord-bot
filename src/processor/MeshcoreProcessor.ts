@@ -12,6 +12,8 @@ import { Flags } from 'Flags';
 import { Node } from '@/generated/prisma/client'
 
 export class MeshcoreProcessor extends Platform {
+  private static readonly pendingSends = new Set<string>();
+
   async process(
     packetGroup: PacketGroup,
     client: Client,
@@ -154,15 +156,19 @@ export class MeshcoreProcessor extends Platform {
       embed.setImage(mapImageUrl);
     }
 
-    if (discordMessageIdCache.exists(packet.id.toString())) {
-      // logger.info('[meshcore] updating message: ' + packet.id.toString());
-      const discordMessageId = discordMessageIdCache.get(packet.id.toString());
+    const packetKey = packet.id.toString();
+    if (discordMessageIdCache.exists(packetKey)) {
+      const discordMessageId = discordMessageIdCache.get(packetKey);
       const originalMessage = await discordChannel.messages.fetch(discordMessageId);
       await originalMessage.edit({ embeds: [embed] });
-    } else {
-      // logger.info('[meshcore] sending message: ' + packet.id.toString());
-      const discordMessage = await discordChannel.send({ embeds: [embed] });
-      discordMessageIdCache.set(packet.id.toString(), discordMessage.id);
+    } else if (!MeshcoreProcessor.pendingSends.has(packetKey)) {
+      MeshcoreProcessor.pendingSends.add(packetKey);
+      try {
+        const discordMessage = await discordChannel.send({ embeds: [embed] });
+        discordMessageIdCache.set(packetKey, discordMessage.id);
+      } finally {
+        MeshcoreProcessor.pendingSends.delete(packetKey);
+      }
     }
   }
 
