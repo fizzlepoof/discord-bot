@@ -89,9 +89,17 @@ export class MeshcoreProcessor extends Platform {
       }
     }
 
+    const bannedGateways: string[] = config.content?.meshcore?.bannedGateways ?? [];
     const uniqueObservers = packetGroup.serviceEnvelopes.filter(
-      (se, i, self) => self.findIndex(s => s.gatewayId === se.gatewayId) === i
+      (se, i, self) =>
+        !bannedGateways.includes(se.gatewayId) &&
+        self.findIndex(s => s.gatewayId === se.gatewayId) === i
     );
+
+    if (uniqueObservers.length === 0) {
+      logger.info(`[meshcore] all observers are banned for packet ${packet.id}. Ignoring message.`);
+      return;
+    }
 
     const observerNodes = await Promise.all(
       uniqueObservers.map(se => meshDB.client.node.findFirst({ where: { hexId: se.gatewayId } }))
