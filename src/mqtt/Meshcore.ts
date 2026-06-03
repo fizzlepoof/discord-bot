@@ -11,6 +11,8 @@ import { Client } from 'discord.js';
 import { PAYLOAD_TYPE_ADVERT, PAYLOAD_TYPE_GRP_TXT } from '@/mqtt/meshcore/PacketTypes';
 
 export class Meshcore extends Platform {
+  private readonly clientVersions = new Map<string, string>();
+
   constructor(meshPacketCache: MeshPacketCache, discordClient?: Client) {
     super(meshPacketCache, discordClient);
   }
@@ -96,6 +98,7 @@ export class Meshcore extends Platform {
         platform: 'meshcore',
         contentHash: contentHash.toLowerCase(),
         pathHashes: packet.path ?? undefined,
+        clientVersion: this.clientVersions.get(observerId),
       };
 
       this.addToCache(envelope, topic);
@@ -229,6 +232,11 @@ export class Meshcore extends Platform {
 
   private async handleStatus(payload: any): Promise<void> {
     const originId = payload.origin_id.toLowerCase();
+
+    if (payload.client_version) {
+      this.clientVersions.set(originId, payload.client_version);
+    }
+
     const exists = await meshDB.client.node.findFirst({ where: { hexId: originId } });
 
     if (!exists) {

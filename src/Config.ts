@@ -47,6 +47,7 @@ export interface MeshcoreConfigInterface {
     announceAdverts?: boolean;
     rawLogging?: boolean;
     bannedGateways?: string[];
+    bannedFirmwarePrefixes?: string[];
 }
 
 export interface RedisConfigInterface {

@@ -90,9 +90,11 @@ export class MeshcoreProcessor extends Platform {
     }
 
     const bannedGateways: string[] = config.content?.meshcore?.bannedGateways ?? [];
+    const bannedFirmwarePrefixes: string[] = config.content?.meshcore?.bannedFirmwarePrefixes ?? [];
     const uniqueObservers = packetGroup.serviceEnvelopes.filter(
       (se, i, self) =>
         !bannedGateways.includes(se.gatewayId) &&
+        !bannedFirmwarePrefixes.some(prefix => se.clientVersion?.startsWith(prefix)) &&
         self.findIndex(s => s.gatewayId === se.gatewayId) === i
     );
 
