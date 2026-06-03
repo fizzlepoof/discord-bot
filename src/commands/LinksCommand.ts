@@ -23,6 +23,7 @@ import linkTypeCache from "@/cache/LinkTypeCache";
 export const REMOVE_CUSTOM_ID_PREFIX = 'links-remove:';
 export const ADD_MODAL_CUSTOM_ID = 'links-add';
 export const SHOW_TYPE_SELECT_CUSTOM_ID = 'links-show-type';
+export const LIST_TYPE_SELECT_CUSTOM_ID = 'links-list-type';
 export const REMOVE_TYPE_SELECT_CUSTOM_ID = 'links-remove-type';
 export const LIST_PAGE_CUSTOM_ID_PREFIX = 'links-list:page:';
 
@@ -60,6 +61,22 @@ export default class LinksCommand extends Command {
             return;
         }
         await interaction.update({ embeds: [embed], components: [] });
+    }
+
+    static async handleListTypeSelection(interaction: StringSelectMenuInteraction): Promise<void> {
+        const typeName = interaction.values[0];
+        const guildId = interaction.guildId!;
+        const embed = await LinksCommand.buildLinksEmbed(typeName, guildId);
+        if (!embed) {
+            await interaction.update({ content: `No links found for \`!${typeName}\`.`, embeds: [], components: [] });
+            return;
+        }
+        embed.setAuthor({
+            name: interaction.user.displayName,
+            iconURL: interaction.user.avatarURL() ?? undefined,
+        });
+        await interaction.update({ content: 'Posted to channel.', embeds: [], components: [] });
+        await interaction.followUp({ embeds: [embed] });
     }
 
     static async handleRemoveTypeSelection(interaction: StringSelectMenuInteraction): Promise<void> {
@@ -133,7 +150,7 @@ export default class LinksCommand extends Command {
             return;
         }
 
-        await interaction.reply(await LinksCommand.buildListPage(guildId, 0));
+        await interaction.reply({ ...await LinksCommand.buildListPage(guildId, 0), flags: MessageFlags.Ephemeral });
     }
 
     static async handleListPage(interaction: ButtonInteraction): Promise<void> {
@@ -162,7 +179,7 @@ export default class LinksCommand extends Command {
             .setFooter({ text: totalPages > 1 ? `Page ${safePage + 1} of ${totalPages} · ${types.length} types total` : `${types.length} type${types.length === 1 ? '' : 's'}` });
 
         const select = new StringSelectMenuBuilder()
-            .setCustomId(SHOW_TYPE_SELECT_CUSTOM_ID)
+            .setCustomId(LIST_TYPE_SELECT_CUSTOM_ID)
             .setPlaceholder('Select a type to view its links')
             .addOptions(pageTypes.map((t) => new StringSelectMenuOptionBuilder().setLabel(t.name).setValue(t.name)));
 

@@ -1,50 +1,28 @@
-import { APIEmbedField, ChatInputCommandInteraction, MessageFlags } from "discord.js";
+import {
+    ActionRowBuilder,
+    APIEmbedField,
+    AutocompleteInteraction,
+    ButtonBuilder,
+    ButtonInteraction,
+    ButtonStyle,
+    ChatInputCommandInteraction,
+    EmbedBuilder,
+    MessageFlags,
+    StringSelectMenuBuilder,
+    StringSelectMenuInteraction,
+    StringSelectMenuOptionBuilder,
+} from "discord.js";
 import Command from "@commands/Command";
 import meshDB from "MeshDB";
-import { Flag, Node } from "@/generated/prisma/client";
 import { FlagProperties, Flags, FlagValue } from "Flags";
 import { FlagRepository } from "@repositories/FlagRepository";
-import { FlagError } from "@/commands/errors/FlagError";
 import { NodeError } from "errors/NodeError";
-import { Pagination } from "pagination.djs";
-import logger from "Logger";
+import { Node } from "@/generated/prisma/client";
 
-const typeMap: { [key: string]: any } = {
-    'boolean': Boolean,
-    'string': String,
-    'number': Number
-}
-
-type CommandConfiguration = {
-    callback: (node: Node, key: string | null, interaction: ChatInputCommandInteraction) => Promise<void>;
-    requiresKey: boolean;
-    requiresValue: boolean;
-};
+export const FLAGS_NODE_SELECT_CUSTOM_ID = 'flags-node-select';
+export const FLAGS_TOGGLE_CUSTOM_ID_PREFIX = 'flags-toggle:';
 
 export default class FlagCommand extends Command {
-
-    static commands: { [key: string]: CommandConfiguration } = {
-        'set': {
-            requiresKey: true,
-            requiresValue: true,
-            callback: this.setCommand,
-        },
-        'get': {
-            requiresKey: true,
-            requiresValue: false,
-            callback: this.getCommand,
-        },
-        'list': {
-            requiresKey: false,
-            requiresValue: false,
-            callback: this.listCommand
-        },
-        // 'listCommands': {
-        //     requiresKey: false,
-        //     requiresValue: false,
-        //     callback: this.listCommandsCommand
-        // }
-    };
 
     constructor() {
         super("flag");
@@ -53,245 +31,164 @@ export default class FlagCommand extends Command {
     public getHelpFields(): APIEmbedField[] {
         return [
             {
-                name: 'Available Flags',
-                value: '`showPosition`'
+                name: 'Manage flags',
+                value: '`/flags` — opens an interactive flags panel for your node',
             },
             {
-                name: 'List flags for a node',
-                value: '`/flags nodeid list`'
+                name: 'Available flags',
+                value: Flags.getFlags().map(f => `\`${f.key}\` (default: \`${f.default}\`)`).join('\n'),
             },
-            {
-                name: 'Example',
-                value: '`/flags 677d3afe list`'
-            },
-            {
-                name: 'Set flag on node',
-                value: '`/flags nodeid set key value`'
-            },
-            {
-                name: 'Example',
-                value: '`/flags 677d3afe set showPosition true`'
-            },
-            {
-                name: 'Get the current flag on node',
-                value: '`/flags nodeid get key`'
-            },
-            {
-                name: 'Example',
-                value: '`/flags 677d3afe get showPosition`'
-            },
-        ]
+        ];
     }
 
     public async handle(interaction: ChatInputCommandInteraction): Promise<void> {
-        const command = interaction.options.getString('command');
-        if (command === null) {
-            throw new FlagError({name: 'NO_COMMAND_PROVIDED'});
-        }
+        const rawNodeId = interaction.options.getString('nodeid');
 
-        const commandConfiguration = FlagCommand.commands[command];
-        if (commandConfiguration === null) {
-            throw new FlagError({name: 'COMMAND_NOT_FOUND'});
-        }
+        if (rawNodeId === null) {
+            const nodes = await meshDB.client.node.findMany({
+                where: { discordId: interaction.user.id },
+                orderBy: { longName: 'asc' },
+            });
 
-        const key = interaction.options.getString('key');
-        if (key === null && commandConfiguration.requiresKey === true) {
-            throw new FlagError({name: 'NO_COMMAND_KEY_PROVIDED'});
+            if (nodes.length === 0) {
+                await interaction.reply({ content: 'You have no linked nodes.', flags: MessageFlags.Ephemeral });
+                return;
+            }
+
+            if (nodes.length === 1) {
+                const panel = await FlagCommand.buildFlagsPanel(nodes[0]);
+                await interaction.reply({ ...panel, flags: MessageFlags.Ephemeral });
+                return;
+            }
+
+            const options = nodes.slice(0, 25).map((n) =>
+                new StringSelectMenuOptionBuilder()
+                    .setLabel((n.longName ?? n.hexId).slice(0, 100))
+                    .setValue(n.hexId)
+            );
+
+            const select = new StringSelectMenuBuilder()
+                .setCustomId(FLAGS_NODE_SELECT_CUSTOM_ID)
+                .setPlaceholder('Select a node')
+                .addOptions(options);
+
+            await interaction.reply({
+                content: 'Select a node to manage flags:',
+                components: [new ActionRowBuilder<StringSelectMenuBuilder>().addComponents(select)],
+                flags: MessageFlags.Ephemeral,
+            });
+            return;
         }
 
         const nodeId = this.fetchNodeId(interaction);
-        if (nodeId === null) {
-            throw new NodeError({name: 'INVALID_NODE_PROVIDED'});
-        }
+        if (!nodeId) throw new NodeError({ name: 'INVALID_NODE_PROVIDED' });
 
-        const node = await FlagCommand.getNodeForUser(nodeId, interaction);
-        if (this.nodeHasOwner(node) === false) {
-            throw new NodeError({name: 'NODE_IS_NOT_LINKED'});
-        }
-
-        if (this.nodeBelongsToUser(node, interaction) === false) {
-            throw new NodeError({
-                name: 'NODE_DOES_NOT_BELONG_TO_USER'
-            });
-        }
-
-        await commandConfiguration.callback(node, key, interaction);
+        const node = await FlagCommand.requireOwnNode(nodeId, interaction.user.id);
+        const panel = await FlagCommand.buildFlagsPanel(node);
+        await interaction.reply({ ...panel, flags: MessageFlags.Ephemeral });
     }
 
-    // private static async listCommandsCommand(node: Node, key: string | null, interaction: ChatInputCommandInteraction): Promise<void> {
-    //     const fields = [] as APIEmbedField[];
+    static async handleAutocomplete(interaction: AutocompleteInteraction): Promise<void> {
+        const partial = interaction.options.getFocused().trim();
 
-    //     for (const [key] of Object.entries(FlagCommand.commands)) {
-    //         fields.push({
-    //             name: key,
-    //             value: key,
-    //         });
-    //     }
-
-    //     const pagination = new Pagination(interaction);
-    //     pagination.setFields(fields);
-    //     pagination.setTitle('Flags')
-    //     pagination.paginateFields();
-    //     pagination.setEphemeral(true);
-    //     pagination.render();
-    // }
-
-    private static async listCommand(node: Node, key: string | null, interaction: ChatInputCommandInteraction): Promise<void> {
-        const fields = [] as APIEmbedField[];
-
-        let values: {[key: string]: any} = {};
-        Flags.getFlags().forEach((properties) => {
-            values[properties.key] = properties.default;
-        });
-
-        let currentValues: {[key: string]: any} = {};
-        (await FlagRepository.getFlags(node)).forEach((flag) => {
-            currentValues[flag.key] = flag.value;
-        })
-
-        for (const [key, value] of Object.entries(values)) {
-            fields.push({
-                name: key,
-                value: currentValues[key] ?? value,
-            });
-        }
-
-        const pagination = new Pagination(interaction);
-        pagination.setFields(fields);
-        pagination.setTitle('Flags')
-        pagination.paginateFields();
-        pagination.setEphemeral(true);
-        pagination.render();
-    }
-
-    /**
-     * `set` command handler
-     * @param nodeId
-     * @param interaction
-     * @returns
-     */
-    private static async setCommand(node: Node, key: string | null, interaction: ChatInputCommandInteraction): Promise<void> {
-        key = key as string;
-
-        let value: FlagValue | null = null;
-
-        try {
-            value = <FlagValue>(interaction.options.get('value', true)).value;
-        } catch (error) {
-            await interaction.reply({ content: `:flag_white: Please provide a \`value\``, flags: MessageFlags.Ephemeral });
-            return;
-        }
-
-        // get flag properties if they exist
-        const flagProperties: FlagProperties | undefined = Flags.getFlagProperties(key);
-        if (flagProperties === undefined) {
-            await interaction.reply({ content: `:flag_white: Flag \'${key}\' does not exist`, flags: MessageFlags.Ephemeral });
-            return;
-        }
-
-        const type = typeMap[flagProperties.type]
-
-        // convert to type defined by flag
-        switch (type) {
-            case Boolean:
-                value = value.toString().toLowerCase();
-
-                if (value !== 'false' && value !== 'true') {
-                    await interaction.reply({ content: `:flag_white: \`${key}\` must be either \`true\` or \`false\``, flags: MessageFlags.Ephemeral });
-                    return;
-                }
-
-                value = value === 'true';
-                break;
-            case Number:
-                value = Number(value);
-                break;
-        }
-
-        // one final type check
-        if (typeof value !== flagProperties.type) {
-            await interaction.reply({ content: `:flag_white: \`${key}\` must be of type \`${flagProperties.type}\``, flags: MessageFlags.Ephemeral });
-            return;
-        }
-
-        // is the value different from the current value set, if one already exists
-        const flag: Flag | null = await FlagRepository.getFlag(node, key);
-        if (flag && flag.value === value) {
-            await interaction.reply({ content: `:flag_white: \`${key}\` **is already set to** \`${value.toString()}\` **for** \`!${node.hexId}\``, flags: MessageFlags.Ephemeral });
-            return;
-        }
-
-        // add flag to node with key and value
-        await FlagRepository.setFlag(node, key, value);
-
-        await interaction.reply({ content: `:flag_white: \`${key}\` **is now set to** \`${value.toString()}\` **for** \`!${node.hexId}\``, flags: MessageFlags.Ephemeral });
-    }
-
-    /**
-     * `get` command handler
-     * @param nodeId
-     * @param interaction
-     * @returns
-     */
-    private static async getCommand(node: Node, key: string | null, interaction: ChatInputCommandInteraction): Promise<void> {
-        key = key as string;
-
-        const flagProperties: FlagProperties | undefined = Flags.getFlagProperties(key);
-
-        if (flagProperties === undefined) {
-            await interaction.reply({ content: `:flag_white: Flag \'${key}\' does not exist`, flags: MessageFlags.Ephemeral });
-            return;
-        }
-
-        const flag = await FlagRepository.getFlag(node, key);
-        if (flag === null) {
-            await interaction.reply({ content: `:flag_white: \`${key}\` **is currently set to** \`${flagProperties.default?.toString()}\` **for** \`!${node.hexId}\``, flags: MessageFlags.Ephemeral });
-            return;
-        }
-
-        let value = flag.value;
-        const type = typeMap[flagProperties.type]
-
-        if (value === null || typeof value !== flagProperties.type) {
-            return;
-        }
-
-        switch (type) {
-            case Boolean:
-                value = value.toString().toLowerCase();
-
-                value = value === 'true';
-                break;
-            case Number:
-                value = Number(value)
-                break;
-        }
-
-        await interaction.reply({ content: `:flag_white: \`${key}\` **is currently set to** \`${value.toString()}\` **for** \`!${node.hexId}\``, flags: MessageFlags.Ephemeral });
-    }
-
-    private static async getNodeForUser(nodeId: string, interaction: ChatInputCommandInteraction): Promise<Node> {
-        const node = await meshDB.client.node.findFirst({
+        const nodes = await meshDB.client.node.findMany({
             where: {
-                hexId: nodeId
-            }
+                discordId: interaction.user.id,
+                ...(partial ? {
+                    OR: [
+                        { hexId: { contains: partial } },
+                        { longName: { contains: partial } },
+                    ],
+                } : {}),
+            },
+            take: 25,
+            orderBy: { longName: 'asc' },
         });
 
-        if (node === null) {
-            throw new FlagError({name: 'NODE_NOT_SEEN_BY_MQTT'});
+        await interaction.respond(
+            nodes.map((n) => ({
+                name: (n.longName
+                    ? `${n.longName} (${n.hexId.slice(0, 8)})`
+                    : n.hexId.slice(0, 8)
+                ).slice(0, 100),
+                value: n.hexId,
+            }))
+        );
+    }
+
+    static async handleNodeSelection(interaction: StringSelectMenuInteraction): Promise<void> {
+        const hexId = interaction.values[0];
+        const node = await FlagCommand.requireOwnNode(hexId, interaction.user.id);
+        const panel = await FlagCommand.buildFlagsPanel(node);
+        await interaction.update(panel);
+    }
+
+    static async handleToggle(interaction: ButtonInteraction): Promise<void> {
+        const rest = interaction.customId.slice(FLAGS_TOGGLE_CUSTOM_ID_PREFIX.length);
+        const colonIdx = rest.indexOf(':');
+        const hexId = rest.slice(0, colonIdx);
+        const flagKey = rest.slice(colonIdx + 1);
+
+        const node = await FlagCommand.requireOwnNode(hexId, interaction.user.id);
+
+        const flagProperties = Flags.getFlagProperties(flagKey);
+        if (!flagProperties) {
+            await interaction.update({ content: `Flag '${flagKey}' not found.`, embeds: [], components: [] });
+            return;
         }
 
-        // @todo
-        if (node.discordId === null) {
-            throw new FlagError({name: 'NODE_NOT_LINKED'});
-        }
+        const existing = await FlagRepository.getFlag(node, flagKey);
+        const currentValue = existing?.value ?? flagProperties.default;
+        await FlagRepository.setFlag(node, flagKey, !currentValue as FlagValue);
 
-        if (node.discordId !== interaction.user.id) {
-            throw new FlagError({name: 'NODE_DOES_NOT_BELONG_TO_USER'});
-        }
+        const panel = await FlagCommand.buildFlagsPanel(node);
+        await interaction.update(panel);
+    }
 
+    private static async requireOwnNode(hexId: string, userId: string): Promise<Node> {
+        const node = await meshDB.client.node.findFirst({ where: { hexId } });
+        if (!node) throw new NodeError({ name: 'NODE_NOT_FOUND' });
+        if (!node.discordId) throw new NodeError({ name: 'NODE_IS_NOT_LINKED' });
+        if (node.discordId !== userId) throw new NodeError({ name: 'NODE_DOES_NOT_BELONG_TO_USER' });
         return node;
     }
+
+    private static async buildFlagsPanel(node: Node): Promise<{
+        embeds: EmbedBuilder[];
+        components: ActionRowBuilder<ButtonBuilder>[];
+    }> {
+        const allFlags = Flags.getFlags();
+        const saved = await FlagRepository.getFlags(node);
+        const savedMap: Record<string, FlagValue> = {};
+        saved.forEach((f) => { savedMap[f.key] = f.value as FlagValue; });
+
+        const displayName = node.longName ?? node.hexId.slice(0, 8);
+
+        const fields = allFlags.map((fp): APIEmbedField => ({
+            name: fp.key,
+            value: String(savedMap[fp.key] ?? fp.default),
+            inline: true,
+        }));
+
+        const embed = new EmbedBuilder()
+            .setTitle(`Flags — ${displayName}`)
+            .addFields(...fields)
+            .setColor('#fefdf5')
+            .setFooter({ text: `!${node.hexId.slice(0, 8)}` });
+
+        const buttons = allFlags.map((fp: FlagProperties) => {
+            const value = savedMap[fp.key] ?? fp.default;
+            const isOn = value === true;
+            return new ButtonBuilder()
+                .setCustomId(`${FLAGS_TOGGLE_CUSTOM_ID_PREFIX}${node.hexId}:${fp.key}`)
+                .setLabel(`${fp.key}: ${isOn ? 'ON' : 'OFF'}`)
+                .setStyle(isOn ? ButtonStyle.Success : ButtonStyle.Secondary);
+        });
+
+        const components = buttons.length > 0
+            ? [new ActionRowBuilder<ButtonBuilder>().addComponents(...buttons)]
+            : [];
+
+        return { embeds: [embed], components };
+    }
 }
-
-
