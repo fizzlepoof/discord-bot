@@ -46,6 +46,8 @@ export interface MeshcoreConfigInterface {
     channels: Record<string, string>; // channel name -> 16-byte hex key
     announceAdverts?: boolean;
     rawLogging?: boolean;
+    bannedGateways?: string[];
+    bannedFirmwarePrefixes?: string[];
 }
 
 export interface RedisConfigInterface {

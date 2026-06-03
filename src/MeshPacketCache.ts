@@ -48,6 +48,7 @@ export interface ServiceEnvelope {
   pathHashes?: string[];
   packetType?: 'advert';
   advertMeta?: AdvertMeta;
+  clientVersion?: string;
 }
 
 /**
