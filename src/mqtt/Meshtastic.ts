@@ -10,6 +10,8 @@ import { Message } from 'protobufjs';
 import { Client } from 'discord.js';
 
 export class Meshtastic extends Platform {
+  private seenNodes = new Set<string>();
+
   constructor(meshPacketCache: MeshPacketCache, discordClient?: Client) {
     super(meshPacketCache, discordClient);
   }
@@ -47,9 +49,12 @@ export class Meshtastic extends Platform {
     const portnum = envelope.packet?.decoded?.portnum;
     const from = envelope.packet.from.toString(16);
 
-    const exists = await meshDB.client.node.findFirst({ where: { hexId: from } });
-    if (!exists) {
-      await meshDB.client.node.create({ data: { hexId: from, platform: 'meshtastic' } });
+    if (!this.seenNodes.has(from)) {
+      const exists = await meshDB.client.node.findFirst({ where: { hexId: from } });
+      if (!exists) {
+        await meshDB.client.node.create({ data: { hexId: from, platform: 'meshtastic' } });
+      }
+      this.seenNodes.add(from);
     }
 
     if (portnum === 1) {
