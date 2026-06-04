@@ -12,6 +12,7 @@ import { PAYLOAD_TYPE_ADVERT, PAYLOAD_TYPE_GRP_TXT } from '@/mqtt/meshcore/Packe
 
 export class Meshcore extends Platform {
   private readonly clientVersions = new Map<string, string>();
+  private readonly seenNodes = new Map<string, string | null>();
 
   constructor(meshPacketCache: MeshPacketCache, discordClient?: Client) {
     super(meshPacketCache, discordClient);
@@ -39,11 +40,14 @@ export class Meshcore extends Platform {
 
     const observerId = (payload.origin_id as string).toLowerCase();
     const observerName: string | null = payload.origin ?? null;
-    await meshDB.client.node.upsert({
-      where: { hexId: observerId },
-      update: { longName: observerName },
-      create: { hexId: observerId, longName: observerName, platform: 'meshcore' },
-    });
+    if (this.seenNodes.get(observerId) !== observerName) {
+      await meshDB.client.node.upsert({
+        where: { hexId: observerId },
+        update: { longName: observerName },
+        create: { hexId: observerId, longName: observerName, platform: 'meshcore' },
+      });
+      this.seenNodes.set(observerId, observerName);
+    }
 
     const channelKeys: Record<string, string> = config.content.meshcore?.channels ?? {};
     let decoded = false;
@@ -237,13 +241,15 @@ export class Meshcore extends Platform {
       this.clientVersions.set(originId, payload.client_version);
     }
 
-    const exists = await meshDB.client.node.findFirst({ where: { hexId: originId } });
-
-    if (!exists) {
-      await meshDB.client.node.create({
-        data: { hexId: originId, longName: payload.origin ?? null, platform: 'meshcore' },
-      });
-      logger.info(`[meshcore] stored new node from status: ${originId} (${payload.origin ?? 'unnamed'})`);
+    if (!this.seenNodes.has(originId)) {
+      const exists = await meshDB.client.node.findFirst({ where: { hexId: originId } });
+      if (!exists) {
+        await meshDB.client.node.create({
+          data: { hexId: originId, longName: payload.origin ?? null, platform: 'meshcore' },
+        });
+        logger.info(`[meshcore] stored new node from status: ${originId} (${payload.origin ?? 'unnamed'})`);
+      }
+      this.seenNodes.set(originId, payload.origin ?? null);
     }
   }
 }
