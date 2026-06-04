@@ -1,18 +1,17 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { makeInteraction, makeNode, MESHTASTIC_NODE_ID } from '@/commands/__tests__/helpers';
 
-const { mockNodeFindFirst, mockFlagFindFirst, mockFlagUpsert, mockFlagFindMany } = vi.hoisted(() => ({
+const { mockNodeFindFirst, mockNodeFindMany, mockFlagFindMany } = vi.hoisted(() => ({
   mockNodeFindFirst: vi.fn(),
-  mockFlagFindFirst: vi.fn(),
-  mockFlagUpsert: vi.fn(),
+  mockNodeFindMany: vi.fn(),
   mockFlagFindMany: vi.fn(),
 }));
 
 vi.mock('MeshDB', () => ({
   default: {
     client: {
-      node: { findFirst: mockNodeFindFirst },
-      flag: { findFirst: mockFlagFindFirst, upsert: mockFlagUpsert, findMany: mockFlagFindMany },
+      node: { findFirst: mockNodeFindFirst, findMany: mockNodeFindMany },
+      flag: { findMany: mockFlagFindMany },
     },
   },
 }));
@@ -25,28 +24,12 @@ vi.mock('Logger', () => ({
   default: { info: vi.fn(), error: vi.fn(), warn: vi.fn() },
 }));
 
-vi.mock('pagination.djs', () => ({
-  Pagination: vi.fn().mockImplementation(function () {
-    return {
-      setFields: vi.fn().mockReturnThis(),
-      setTitle: vi.fn().mockReturnThis(),
-      paginateFields: vi.fn().mockReturnThis(),
-      setEphemeral: vi.fn().mockReturnThis(),
-      render: vi.fn().mockResolvedValue(undefined),
-    };
-  }),
-}));
-
 vi.mock('errors/NodeError', async (importOriginal) => importOriginal());
 
 import FlagCommand from '@/commands/FlagCommand';
-import { FlagError } from '@/commands/errors/FlagError';
+import { NodeError } from '@/errors/NodeError';
 
 const linkedNode = makeNode({ discordId: 'user-abc123' });
-
-function makeFlag(key: string, value: any) {
-  return { id: 1, key, value, nodeId: 1 };
-}
 
 describe('FlagCommand', () => {
   let command: FlagCommand;
@@ -55,173 +38,81 @@ describe('FlagCommand', () => {
     vi.clearAllMocks();
     command = new FlagCommand();
     mockNodeFindFirst.mockResolvedValue(linkedNode);
-    mockFlagFindFirst.mockResolvedValue(null);
+    mockNodeFindMany.mockResolvedValue([linkedNode]);
     mockFlagFindMany.mockResolvedValue([]);
-    mockFlagUpsert.mockResolvedValue(makeFlag('showPosition', false));
   });
 
   describe('handle() routing', () => {
-    it('throws NO_COMMAND_PROVIDED when command option is null', async () => {
-      const interaction = makeInteraction({ nodeId: MESHTASTIC_NODE_ID, strings: { command: null } });
-      await expect(command.handle(interaction as any)).rejects.toBeInstanceOf(FlagError);
-    });
-
-    it('throws NO_COMMAND_KEY_PROVIDED when key is required but missing', async () => {
-      const interaction = makeInteraction({
-        nodeId: MESHTASTIC_NODE_ID,
-        strings: { command: 'set', key: null },
-      });
-      await expect(command.handle(interaction as any)).rejects.toBeInstanceOf(FlagError);
-    });
-
-    it('throws INVALID_NODE_PROVIDED when nodeId is null', async () => {
-      const interaction = makeInteraction({
-        nodeId: null,
-        strings: { command: 'get', key: 'showPosition' },
-      });
-      await expect(command.handle(interaction as any)).rejects.toThrow();
-    });
-
-    it('throws NODE_NOT_SEEN_BY_MQTT when node is not in DB', async () => {
+    it('throws NodeError when node is not in DB', async () => {
       mockNodeFindFirst.mockResolvedValue(null);
-      const interaction = makeInteraction({
-        nodeId: MESHTASTIC_NODE_ID,
-        strings: { command: 'get', key: 'showPosition' },
-      });
-      await expect(command.handle(interaction as any)).rejects.toBeInstanceOf(FlagError);
+      const interaction = makeInteraction({ nodeId: MESHTASTIC_NODE_ID });
+      await expect(command.handle(interaction as any)).rejects.toBeInstanceOf(NodeError);
     });
 
-    it('throws NODE_DOES_NOT_BELONG_TO_USER for a different user', async () => {
+    it('throws NodeError when node belongs to a different user', async () => {
       mockNodeFindFirst.mockResolvedValue(makeNode({ discordId: 'user-other' }));
-      const interaction = makeInteraction({
-        nodeId: MESHTASTIC_NODE_ID,
-        userId: 'user-abc123',
-        strings: { command: 'get', key: 'showPosition' },
-      });
-      await expect(command.handle(interaction as any)).rejects.toBeInstanceOf(FlagError);
+      const interaction = makeInteraction({ nodeId: MESHTASTIC_NODE_ID, userId: 'user-abc123' });
+      await expect(command.handle(interaction as any)).rejects.toBeInstanceOf(NodeError);
     });
   });
 
-  describe('get', () => {
-    it('replies with default value when no flag is stored', async () => {
-      mockFlagFindFirst.mockResolvedValue(null);
-      const interaction = makeInteraction({
-        nodeId: MESHTASTIC_NODE_ID,
-        strings: { command: 'get', key: 'showPosition' },
-      });
-
+  describe('no nodeId — node picker', () => {
+    it('replies with no linked nodes message when user has no nodes', async () => {
+      mockNodeFindMany.mockResolvedValue([]);
+      const interaction = makeInteraction({ nodeId: null });
       await command.handle(interaction as any);
-
       expect(interaction.reply).toHaveBeenCalledWith(expect.objectContaining({
-        content: expect.stringContaining('false'),
+        content: expect.stringContaining('no linked nodes'),
       }));
     });
 
-    it('replies with stored value when flag exists', async () => {
-      mockFlagFindFirst.mockResolvedValue(makeFlag('showPosition', true));
-      const interaction = makeInteraction({
-        nodeId: MESHTASTIC_NODE_ID,
-        strings: { command: 'get', key: 'showPosition' },
-      });
-
+    it('shows flags panel when user has exactly one node', async () => {
+      mockNodeFindMany.mockResolvedValue([linkedNode]);
+      const interaction = makeInteraction({ nodeId: null });
       await command.handle(interaction as any);
-
       expect(interaction.reply).toHaveBeenCalledWith(expect.objectContaining({
-        content: expect.stringContaining('true'),
+        embeds: expect.any(Array),
+        components: expect.any(Array),
       }));
     });
 
-    it('replies with flag does not exist for unknown flag key', async () => {
-      const interaction = makeInteraction({
-        nodeId: MESHTASTIC_NODE_ID,
-        strings: { command: 'get', key: 'unknownFlag' },
-      });
-
+    it('shows node selector when user has multiple nodes', async () => {
+      const node2 = makeNode({ hexId: 'aabbccdd', longName: 'Node 2' });
+      mockNodeFindMany.mockResolvedValue([linkedNode, node2]);
+      const interaction = makeInteraction({ nodeId: null });
       await command.handle(interaction as any);
-
       expect(interaction.reply).toHaveBeenCalledWith(expect.objectContaining({
-        content: expect.stringContaining("does not exist"),
+        content: expect.stringContaining('Select a node'),
+        components: expect.any(Array),
       }));
     });
   });
 
-  describe('set', () => {
-    it('sets a valid boolean flag', async () => {
-      const interaction = makeInteraction({
-        nodeId: MESHTASTIC_NODE_ID,
-        strings: { command: 'set', key: 'showPosition' },
-        valueOption: 'true',
-      });
-
+  describe('with nodeId', () => {
+    it('shows flags panel for a valid nodeId', async () => {
+      const interaction = makeInteraction({ nodeId: MESHTASTIC_NODE_ID });
       await command.handle(interaction as any);
-
-      expect(mockFlagUpsert).toHaveBeenCalledWith(expect.objectContaining({
-        update: { value: true },
-      }));
       expect(interaction.reply).toHaveBeenCalledWith(expect.objectContaining({
-        content: expect.stringContaining('true'),
+        embeds: expect.any(Array),
+        components: expect.any(Array),
+        flags: expect.any(Number),
       }));
     });
 
-    it('rejects an invalid boolean string', async () => {
-      const interaction = makeInteraction({
-        nodeId: MESHTASTIC_NODE_ID,
-        strings: { command: 'set', key: 'showPosition' },
-        valueOption: 'maybe',
-      });
-
+    it('panel embed title includes the node name', async () => {
+      const interaction = makeInteraction({ nodeId: MESHTASTIC_NODE_ID });
       await command.handle(interaction as any);
-
-      expect(mockFlagUpsert).not.toHaveBeenCalled();
-      expect(interaction.reply).toHaveBeenCalledWith(expect.objectContaining({
-        content: expect.stringContaining('true'),
-      }));
+      const replyArg = (interaction.reply as any).mock.calls[0][0];
+      expect(replyArg.embeds[0].data.title).toContain('Test Node');
     });
 
-    it('replies when flag is already set to the same value', async () => {
-      mockFlagFindFirst.mockResolvedValue(makeFlag('showPosition', true));
-      const interaction = makeInteraction({
-        nodeId: MESHTASTIC_NODE_ID,
-        strings: { command: 'set', key: 'showPosition' },
-        valueOption: 'true',
-      });
-
+    it('panel reflects a stored flag value', async () => {
+      mockFlagFindMany.mockResolvedValue([{ id: 1, key: 'showPosition', value: true, nodeId: 1 }]);
+      const interaction = makeInteraction({ nodeId: MESHTASTIC_NODE_ID });
       await command.handle(interaction as any);
-
-      expect(mockFlagUpsert).not.toHaveBeenCalled();
-      expect(interaction.reply).toHaveBeenCalledWith(expect.objectContaining({
-        content: expect.stringContaining('already set'),
-      }));
-    });
-
-    it('replies when flag key does not exist', async () => {
-      const interaction = makeInteraction({
-        nodeId: MESHTASTIC_NODE_ID,
-        strings: { command: 'set', key: 'unknownFlag' },
-        valueOption: 'true',
-      });
-
-      await command.handle(interaction as any);
-
-      expect(interaction.reply).toHaveBeenCalledWith(expect.objectContaining({
-        content: expect.stringContaining('does not exist'),
-      }));
-    });
-  });
-
-  describe('list', () => {
-    it('renders a paginated list of flags', async () => {
-      const { Pagination } = await import('pagination.djs');
-      mockFlagFindMany.mockResolvedValue([makeFlag('showPosition', true)]);
-
-      const interaction = makeInteraction({
-        nodeId: MESHTASTIC_NODE_ID,
-        strings: { command: 'list', key: null },
-      });
-
-      await command.handle(interaction as any);
-
-      expect(Pagination).toHaveBeenCalledWith(interaction);
+      const replyArg = (interaction.reply as any).mock.calls[0][0];
+      const field = replyArg.embeds[0].data.fields.find((f: any) => f.name === 'showPosition');
+      expect(field?.value).toBe('true');
     });
   });
 });

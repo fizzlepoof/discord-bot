@@ -39,8 +39,8 @@ describe('LinkNodeCommand', () => {
     command = new LinkNodeCommand();
   });
 
-  it('throws INVALID_NODE_PROVIDED when nodeId is null', async () => {
-    const interaction = makeInteraction({ nodeId: null });
+  it('throws INVALID_NODE_PROVIDED when nodeId is not valid hex', async () => {
+    const interaction = makeInteraction({ nodeId: 'INVALID' });
     await expect(command.handle(interaction as any)).rejects.toBeInstanceOf(NodeError);
     await expect(command.handle(interaction as any)).rejects.toThrow('hex-formatted');
   });
@@ -102,8 +102,8 @@ describe('UnlinkNodeCommand', () => {
     mockFlagDeleteMany.mockResolvedValue({});
   });
 
-  it('throws INVALID_NODE_PROVIDED when nodeId is null', async () => {
-    const interaction = makeInteraction({ nodeId: null });
+  it('throws INVALID_NODE_PROVIDED when nodeId is not valid hex', async () => {
+    const interaction = makeInteraction({ nodeId: 'INVALID' });
     await expect(command.handle(interaction as any)).rejects.toBeInstanceOf(NodeError);
   });
 
