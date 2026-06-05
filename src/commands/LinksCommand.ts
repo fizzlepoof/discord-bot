@@ -80,10 +80,6 @@ export default class LinksCommand extends Command {
     }
 
     static async handleRemoveTypeSelection(interaction: StringSelectMenuInteraction): Promise<void> {
-        if (!interaction.memberPermissions?.has(PermissionFlagsBits.ManageGuild)) {
-            await interaction.update({ content: 'You do not have permission to use this command.', components: [] });
-            return;
-        }
         const guildId = interaction.guildId!;
         const types = interaction.values;
         const payload = await LinksCommand.buildUrlPickerPayload(types, guildId);
@@ -94,13 +90,22 @@ export default class LinksCommand extends Command {
         const typeStr = interaction.customId.slice(REMOVE_CUSTOM_ID_PREFIX.length);
         const types = typeStr.split(',');
         const guildId = interaction.guildId!;
+        const userId = interaction.user.id;
+        const isAdmin = interaction.memberPermissions?.has(PermissionFlagsBits.ManageGuild) ?? false;
         const linkIds = interaction.values.map(Number);
 
         const removed: string[] = [];
+        const denied: string[] = [];
 
         for (const linkId of linkIds) {
             const link = await meshDB.client.links.findUnique({ where: { id: linkId } });
             if (!link) continue;
+
+            const canRemove = isAdmin || link.addedBy === userId;
+            if (!canRemove) {
+                denied.push(link.url);
+                continue;
+            }
 
             for (const typeName of types) {
                 const linkType = await meshDB.client.linkType.findUnique({
@@ -130,10 +135,12 @@ export default class LinksCommand extends Command {
         }
 
         const typeLabels = types.map((t) => `\`!${t}\``).join(', ');
+        const lines: string[] = [];
+        if (removed.length > 0) lines.push(`Removed from ${typeLabels}:\n${removed.map((u) => `- \`${u}\``).join('\n')}`);
+        if (denied.length > 0)  lines.push(`You do not have permission to remove the following links. Please reach out to a server admin:\n${denied.map((u) => `- \`${u}\``).join('\n')}`);
+
         await interaction.update({
-            content: removed.length > 0
-                ? `Removed from ${typeLabels}:\n${removed.map((u) => `- \`${u}\``).join('\n')}`
-                : 'Nothing was removed.',
+            content: lines.join('\n\n') || 'Nothing was removed.',
             components: [],
         });
     }
@@ -243,11 +250,6 @@ export default class LinksCommand extends Command {
     }
 
     private async add(interaction: ChatInputCommandInteraction, typeStr: string | null): Promise<void> {
-        if (!interaction.memberPermissions?.has(PermissionFlagsBits.ManageGuild)) {
-            await interaction.reply({ content: 'You do not have permission to use this command.', flags: MessageFlags.Ephemeral });
-            return;
-        }
-
         const urlInput = new TextInputBuilder()
             .setCustomId('links-add-url')
             .setLabel('URL(s) — one per line')
@@ -275,6 +277,7 @@ export default class LinksCommand extends Command {
 
     static async handleAddModal(interaction: ModalSubmitInteraction): Promise<void> {
         const guildId = interaction.guildId!;
+        const addedBy = interaction.user.id;
         const urls = interaction.fields.getTextInputValue('links-add-url')
             .split('\n').map((u) => u.trim()).filter(Boolean);
         const typeStr = interaction.fields.getTextInputValue('links-add-types').trim();
@@ -292,7 +295,7 @@ export default class LinksCommand extends Command {
         for (const url of urls) {
             const link = await meshDB.client.links.upsert({
                 where: { guildId_url: { guildId, url } },
-                create: { guildId, url },
+                create: { guildId, url, addedBy },
                 update: {},
             });
 
@@ -333,11 +336,6 @@ export default class LinksCommand extends Command {
     }
 
     private async remove(interaction: ChatInputCommandInteraction, typeStr: string | null, guildId: string): Promise<void> {
-        if (!interaction.memberPermissions?.has(PermissionFlagsBits.ManageGuild)) {
-            await interaction.reply({ content: 'You do not have permission to use this command.', flags: MessageFlags.Ephemeral });
-            return;
-        }
-
         if (!typeStr) {
             const types = await meshDB.client.linkType.findMany({
                 where: { guildId },
