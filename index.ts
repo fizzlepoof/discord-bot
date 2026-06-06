@@ -464,14 +464,14 @@ client.once("ready", async () => {
   });
 
   // Collect packet groups every 5 seconds
-  setInterval(() => {
+  setInterval(async () => {
     const packetGroups = meshPacketCache.getDirtyPacketGroups();
 
-    packetGroups.forEach((packetGroup: PacketGroup) => {
+    for (const packetGroup of packetGroups) {
       if (packetGroup.serviceEnvelopes[0].packetType === 'advert') {
         logger.info(`[packetProcessing] Processing advert group: ${packetGroup.id} (${packetGroup.serviceEnvelopes.length} observer(s))`);
-        MessagePlatform.routeAdvert(packetGroup, client);
-        return;
+        await MessagePlatform.routeAdvert(packetGroup, client);
+        continue;
       }
 
       if (packetGroup.serviceEnvelopes[0].packet?.decoded?.portnum === 3) {
@@ -499,7 +499,7 @@ client.once("ready", async () => {
         MessagePlatform.route(packetGroup, client, guild, discordMessageIdCache);
       })
 
-    });
+    }
   }, 5000);
 
   mqttClient.on("error", (err) => {

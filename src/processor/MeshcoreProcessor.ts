@@ -13,6 +13,7 @@ import { Node } from '@/generated/prisma/client'
 
 export class MeshcoreProcessor extends Platform {
   private static readonly pendingSends = new Set<string>();
+  private static readonly advertMessageIds = new Map<string, string>(); // `${publicKey}:${guildId}` → Discord message ID
 
   async process(
     packetGroup: PacketGroup,
@@ -182,15 +183,14 @@ export class MeshcoreProcessor extends Platform {
     }
   }
 
-  static async announceNewNode(
-    client: Client,
+  private static buildAdvertEmbed(
     publicKey: string,
     nodeName: string | null,
     resolvedPath: string[],
     timestamp: number,
-  ): Promise<void> {
+  ): EmbedBuilder {
     const displayName = nodeName ?? publicKey.slice(0, 8);
-    const embed = new EmbedBuilder()
+    return new EmbedBuilder()
       .setTitle('New Node Seen')
       .setDescription(`**${displayName}** has appeared on the mesh for the first time.`)
       .addFields(
@@ -200,6 +200,17 @@ export class MeshcoreProcessor extends Platform {
       )
       .setTimestamp(new Date(timestamp * 1000))
       .setColor(0x00b0f4);
+  }
+
+  static async announceNewNode(
+    client: Client,
+    publicKey: string,
+    nodeName: string | null,
+    resolvedPath: string[],
+    timestamp: number,
+  ): Promise<void> {
+    const embed = MeshcoreProcessor.buildAdvertEmbed(publicKey, nodeName, resolvedPath, timestamp);
+    const displayName = nodeName ?? publicKey.slice(0, 8);
 
     for (const guildConfig of config.getGuilds()) {
       const channelId = config.getDiscordChannelForMeshChannel(guildConfig.guildId, 'public', 'meshcore');
@@ -209,10 +220,39 @@ export class MeshcoreProcessor extends Platform {
       const channel = fetchDiscordChannel(guild, channelId);
       if (!channel) continue;
       try {
-        await (channel as any).send({ embeds: [embed] });
+        const msg = await (channel as any).send({ embeds: [embed] });
+        MeshcoreProcessor.advertMessageIds.set(`${publicKey}:${guildConfig.guildId}`, msg.id);
         logger.info(`[meshcore] announced new node ${displayName} to guild ${guildConfig.guildId}`);
       } catch (e) {
         logger.error(`[meshcore] failed to announce new node: ${e instanceof Error ? e.stack : e}`);
+      }
+    }
+  }
+
+  static async updateAdvertMessage(
+    client: Client,
+    publicKey: string,
+    nodeName: string | null,
+    resolvedPath: string[],
+    timestamp: number,
+  ): Promise<void> {
+    const embed = MeshcoreProcessor.buildAdvertEmbed(publicKey, nodeName, resolvedPath, timestamp);
+
+    for (const guildConfig of config.getGuilds()) {
+      const messageId = MeshcoreProcessor.advertMessageIds.get(`${publicKey}:${guildConfig.guildId}`);
+      if (!messageId) continue;
+      const channelId = config.getDiscordChannelForMeshChannel(guildConfig.guildId, 'public', 'meshcore');
+      if (!channelId) continue;
+      const guild = client.guilds.cache.get(guildConfig.guildId);
+      if (!guild) continue;
+      const channel = fetchDiscordChannel(guild, channelId);
+      if (!channel) continue;
+      try {
+        const existing = await (channel as any).messages.fetch(messageId);
+        await existing.edit({ embeds: [embed] });
+        logger.info(`[meshcore] updated advert message for ${publicKey} in guild ${guildConfig.guildId}`);
+      } catch (e) {
+        logger.error(`[meshcore] failed to update advert message: ${e instanceof Error ? e.stack : e}`);
       }
     }
   }
