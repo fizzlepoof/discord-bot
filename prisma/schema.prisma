@@ -20,6 +20,9 @@ model Node {
   discordId String?
   flags     Flag[]
   platform  String  @default("meshtastic")
+
+  @@index([platform])
+  @@index([longName, platform])
 }
 
 model Flag {
