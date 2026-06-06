@@ -288,12 +288,12 @@ export default class LinksCommand extends Command {
         }
 
         const invalidUrls = urls.filter((u) => {
-            try { new URL(u); return false; } catch { return true; }
+            try { const parsed = new URL(u); return !['http:', 'https:'].includes(parsed.protocol); } catch { return true; }
         });
 
         if (invalidUrls.length > 0) {
             await interaction.reply({
-                content: `The following entries are not valid URLs:\n${invalidUrls.map((u) => `- \`${u}\``).join('\n')}`,
+                content: `URLs must start with \`http://\` or \`https://\`. The following entries are invalid:\n${invalidUrls.map((u) => `- \`${u}\``).join('\n')}`,
                 flags: MessageFlags.Ephemeral,
             });
             return;
