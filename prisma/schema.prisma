@@ -44,6 +44,7 @@ model Links {
   url         String
   guildId     String
   isAffiliate Boolean              @default(false)
+  addedBy     String?
   types       LinkTypeAssignment[]
 
   @@unique([guildId, url])

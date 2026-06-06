@@ -6,8 +6,8 @@ import NodesCommand from "@/commands/NodesCommand";
 import CommandMessage from "@/commands/message/CommandMessage";
 import MqttCommand from "@/commands/message/MqttCommand";
 // import TestCommand from "@/commands/TestCommand";
-import WhoisCommand from "@/commands/WhoisCommand";
-import WhoisMessageCommand from "@/commands/message/WhoisMessageCommand";
+// import WhoisCommand from "@/commands/WhoisCommand";
+// import WhoisMessageCommand from "@/commands/message/WhoisMessageCommand";
 // import AnalyticsCommand from "@/commands/AnalyticsCommand";
 // import MallaCommand from "@commands/malla/MallaCommand";
 // import PositionCommand from "@commands/PositionCommand";
@@ -43,11 +43,11 @@ export const messageCommands: CommandMessageType[] = [
     description: "View MQTT details",
     class: new MqttCommand
   },
-  {
-    name: "whois",
-    description: "View information for a node that has been seen by an MQTT gateway",
-    class: new WhoisMessageCommand
-  },
+  // {
+  //   name: "whois",
+  //   description: "View information for a node that has been seen by an MQTT gateway",
+  //   class: new WhoisMessageCommand
+  // },
 ];
 
 export const commands: CommandType[] = [
@@ -78,19 +78,19 @@ export const commands: CommandType[] = [
       },
     ],
   },
-  {
-    name: "whois",
-    description: "View information for a node that has been seen by an MQTT gateway",
-    class: new WhoisCommand,
-    options: [
-      {
-        name: "nodeid",
-        type: ApplicationCommandOptionType.String,
-        description: "The hex or integer node ID to view",
-        required: true,
-      },
-    ],
-  },
+  // {
+  //   name: "whois",
+  //   description: "View information for a node that has been seen by an MQTT gateway",
+  //   class: new WhoisCommand,
+  //   options: [
+  //     {
+  //       name: "nodeid",
+  //       type: ApplicationCommandOptionType.String,
+  //       description: "The hex or integer node ID to view",
+  //       required: true,
+  //     },
+  //   ],
+  // },
   {
     name: "nodes",
     description: "View information for a node that has been seen by an MQTT gateway",
