@@ -23,7 +23,7 @@ export class Meshtastic extends Platform {
     try {
       envelope = ServiceEnvelope.decode(message);
     } catch (envDecodeErr) {
-      if (String(envDecodeErr).indexOf('invalid wire type 7 at offset 1') === -1) {
+      if (!String(envDecodeErr).includes('invalid wire type')) {
         logger.error(`MessageId: Error decoding service envelope: ${envDecodeErr instanceof Error ? envDecodeErr.stack : envDecodeErr}`);
       }
       return;
