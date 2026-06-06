@@ -1,2 +1,5 @@
 #!/bin/bash
-ENVIRONMENT=development DATABASE_URL=file:./discord.db tsx index.ts 
+if [[ "$1" == "--regenerate" ]]; then
+  npx prisma generate && npx prisma migrate deploy
+fi
+ENVIRONMENT=development DATABASE_URL=file:./discord.db tsx index.ts

@@ -254,6 +254,7 @@ export default class LinksCommand extends Command {
             .setCustomId('links-add-url')
             .setLabel('URL(s) — one per line')
             .setStyle(TextInputStyle.Paragraph)
+            .setPlaceholder('https://example.com\nhttps://another.com')
             .setRequired(true);
 
         const typesInput = new TextInputBuilder()
