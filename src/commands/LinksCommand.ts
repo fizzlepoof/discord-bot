@@ -287,6 +287,18 @@ export default class LinksCommand extends Command {
             return;
         }
 
+        const invalidUrls = urls.filter((u) => {
+            try { new URL(u); return false; } catch { return true; }
+        });
+
+        if (invalidUrls.length > 0) {
+            await interaction.reply({
+                content: `The following entries are not valid URLs:\n${invalidUrls.map((u) => `- \`${u}\``).join('\n')}`,
+                flags: MessageFlags.Ephemeral,
+            });
+            return;
+        }
+
         const types = typeStr.split(',').map((t) => t.trim().toLowerCase()).filter(Boolean);
 
         const addedUrls: string[] = [];
