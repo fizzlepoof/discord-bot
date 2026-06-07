@@ -132,15 +132,23 @@ export class MeshcoreProcessor extends Platform {
       inline: false,
     }] : [];
 
-    const longestPath = packetGroup.serviceEnvelopes
+    const allPaths = packetGroup.serviceEnvelopes
       .map(se => se.pathHashes ?? [])
-      .reduce((best, p) => p.length > best.length ? p : best, []);
-    const resolvedPath = await MeshcoreProcessor.resolvePathHashes(longestPath);
-    const pathField = resolvedPath.length > 0 ? [{
-      name: 'Longest Observed Path',
-      value: MeshcoreProcessor.formatPath(resolvedPath),
-      inline: false,
-    }] : [];
+      .filter(p => p.length > 0);
+    const shortestPath = allPaths.length > 0 ? allPaths.reduce((best, p) => p.length < best.length ? p : best) : [];
+    const longestPath = allPaths.length > 0 ? allPaths.reduce((best, p) => p.length > best.length ? p : best) : [];
+    const minHops = shortestPath.length;
+    const maxHops = longestPath.length;
+
+    const hopsField = maxHops > 0
+      ? [{ name: 'Hops', value: minHops === maxHops ? `${minHops}` : `${minHops}–${maxHops}`, inline: true }]
+      : [];
+
+    let pathField: { name: string; value: string; inline: boolean }[] = [];
+    if (maxHops > 0) {
+      const resolvedLongest = await MeshcoreProcessor.resolvePathHashes(longestPath);
+      pathField = [{ name: 'Longest Path', value: MeshcoreProcessor.formatPath(resolvedLongest), inline: false }];
+    }
 
     const authorOptions: { name: string; url?: string; iconURL?: string } = {
       name: sender,
@@ -157,6 +165,7 @@ export class MeshcoreProcessor extends Platform {
         ...(ownerField ? [ownerField] : []),
         { name: 'Packet', value: `[${envelope.contentHash}](https://analyzer.nashme.sh/#/packets/${envelope.contentHash})`, inline: true },
         { name: 'Observer Count', value: `${uniqueObservers.length}`, inline: true },
+        ...hopsField,
         ...pathField,
         ...observerFields,
       )
