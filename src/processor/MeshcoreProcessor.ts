@@ -109,8 +109,12 @@ export class MeshcoreProcessor extends Platform {
       uniqueObservers.map(se => meshDB.client.node.findFirst({ where: { hexId: se.gatewayId } }))
     );
 
-    const observerLines = uniqueObservers.map((se, i) => {
-      const displayName = observerNodes[i]?.longName ?? se.gatewayId.slice(0, 4).toLowerCase();
+    const sortedObservers = uniqueObservers
+      .map((se, i) => ({ se, node: observerNodes[i] }))
+      .sort((a, b) => b.se.packet.rxRssi - a.se.packet.rxRssi);
+
+    const observerLines = sortedObservers.map(({ se, node }) => {
+      const displayName = node?.longName ?? se.gatewayId.slice(0, 4).toLowerCase();
       return `[${displayName}](https://analyzer.nashme.sh/#/nodes/${se.gatewayId}) (${se.packet.rxSnr} / ${se.packet.rxRssi} dBm)`;
     });
 
