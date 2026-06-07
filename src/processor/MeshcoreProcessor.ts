@@ -152,7 +152,7 @@ export class MeshcoreProcessor extends Platform {
     let pathField: { name: string; value: string; inline: boolean }[] = [];
     if (maxHops > 0) {
       const resolvedLongest = await MeshcoreProcessor.resolvePathHashes(longestPath);
-      pathField = [{ name: 'Longest Path', value: MeshcoreProcessor.formatPath(resolvedLongest), inline: false }];
+      pathField = [{ name: 'Longest Observed Path', value: MeshcoreProcessor.formatPath(resolvedLongest), inline: false }];
     }
 
     const authorOptions: { name: string; url?: string; iconURL?: string } = {
