@@ -14,6 +14,7 @@ import { Node } from '@/generated/prisma/client'
 export class MeshcoreProcessor extends Platform {
   private static readonly pendingSends = new Set<string>();
   private static readonly advertMessageIds = new Map<string, string>(); // `${publicKey}:${guildId}` → Discord message ID
+  private static readonly announcedNodes = new Set<string>();
 
   async process(
     packetGroup: PacketGroup,
@@ -218,6 +219,9 @@ export class MeshcoreProcessor extends Platform {
     resolvedPath: string[],
     timestamp: number,
   ): Promise<void> {
+    if (MeshcoreProcessor.announcedNodes.has(publicKey)) return;
+    MeshcoreProcessor.announcedNodes.add(publicKey);
+
     const embed = MeshcoreProcessor.buildAdvertEmbed(publicKey, nodeName, resolvedPath, timestamp);
     const displayName = nodeName ?? publicKey.slice(0, 8);
 
