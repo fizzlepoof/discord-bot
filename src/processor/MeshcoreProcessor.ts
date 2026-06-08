@@ -14,6 +14,7 @@ import { Node } from '@/generated/prisma/client'
 export class MeshcoreProcessor extends Platform {
   private static readonly pendingSends = new Set<string>();
   private static readonly advertMessageIds = new Map<string, string>(); // `${publicKey}:${guildId}` → Discord message ID
+  private static readonly announcedNodes = new Set<string>();
 
   async process(
     packetGroup: PacketGroup,
@@ -108,9 +109,14 @@ export class MeshcoreProcessor extends Platform {
       uniqueObservers.map(se => meshDB.client.node.findFirst({ where: { hexId: se.gatewayId } }))
     );
 
-    const observerLines = uniqueObservers.map((se, i) => {
-      const displayName = observerNodes[i]?.longName ?? se.gatewayId.slice(0, 4).toLowerCase();
-      return `[${displayName}](https://analyzer.nashme.sh/#/nodes/${se.gatewayId}) (${se.packet.rxSnr} / ${se.packet.rxRssi} dBm)`;
+    const sortedObservers = uniqueObservers
+      .map((se, i) => ({ se, node: observerNodes[i] }))
+      .sort((a, b) => b.se.packet.rxRssi - a.se.packet.rxRssi);
+
+    const observerLines = sortedObservers.map(({ se, node }, i) => {
+      const displayName = node?.longName ?? se.gatewayId.slice(0, 4).toLowerCase();
+      const line = `[${displayName}](https://analyzer.nashme.sh/#/nodes/${se.gatewayId}) (${se.packet.rxSnr} / ${se.packet.rxRssi} dBm)`;
+      return i === 0 ? `**${line}**` : line;
     });
 
     const observerValue = (() => {
@@ -132,15 +138,23 @@ export class MeshcoreProcessor extends Platform {
       inline: false,
     }] : [];
 
-    const longestPath = packetGroup.serviceEnvelopes
+    const allPaths = packetGroup.serviceEnvelopes
       .map(se => se.pathHashes ?? [])
-      .reduce((best, p) => p.length > best.length ? p : best, []);
-    const resolvedPath = await MeshcoreProcessor.resolvePathHashes(longestPath);
-    const pathField = resolvedPath.length > 0 ? [{
-      name: 'Longest Observed Path',
-      value: MeshcoreProcessor.formatPath(resolvedPath),
-      inline: false,
-    }] : [];
+      .filter(p => p.length > 0);
+    const shortestPath = allPaths.length > 0 ? allPaths.reduce((best, p) => p.length < best.length ? p : best) : [];
+    const longestPath = allPaths.length > 0 ? allPaths.reduce((best, p) => p.length > best.length ? p : best) : [];
+    const minHops = shortestPath.length;
+    const maxHops = longestPath.length;
+
+    const hopsField = maxHops > 0
+      ? [{ name: 'Hops', value: minHops === maxHops ? `${minHops}` : `${minHops}–${maxHops}`, inline: true }]
+      : [];
+
+    let pathField: { name: string; value: string; inline: boolean }[] = [];
+    if (maxHops > 0) {
+      const resolvedLongest = await MeshcoreProcessor.resolvePathHashes(longestPath);
+      pathField = [{ name: 'Longest Observed Path', value: MeshcoreProcessor.formatPath(resolvedLongest), inline: false }];
+    }
 
     const authorOptions: { name: string; url?: string; iconURL?: string } = {
       name: sender,
@@ -157,6 +171,7 @@ export class MeshcoreProcessor extends Platform {
         ...(ownerField ? [ownerField] : []),
         { name: 'Packet', value: `[${envelope.contentHash}](https://analyzer.nashme.sh/#/packets/${envelope.contentHash})`, inline: true },
         { name: 'Observer Count', value: `${uniqueObservers.length}`, inline: true },
+        ...hopsField,
         ...pathField,
         ...observerFields,
       )
@@ -209,6 +224,9 @@ export class MeshcoreProcessor extends Platform {
     resolvedPath: string[],
     timestamp: number,
   ): Promise<void> {
+    if (MeshcoreProcessor.announcedNodes.has(publicKey)) return;
+    MeshcoreProcessor.announcedNodes.add(publicKey);
+
     const embed = MeshcoreProcessor.buildAdvertEmbed(publicKey, nodeName, resolvedPath, timestamp);
     const displayName = nodeName ?? publicKey.slice(0, 8);
 
