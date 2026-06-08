@@ -113,9 +113,10 @@ export class MeshcoreProcessor extends Platform {
       .map((se, i) => ({ se, node: observerNodes[i] }))
       .sort((a, b) => b.se.packet.rxRssi - a.se.packet.rxRssi);
 
-    const observerLines = sortedObservers.map(({ se, node }) => {
+    const observerLines = sortedObservers.map(({ se, node }, i) => {
       const displayName = node?.longName ?? se.gatewayId.slice(0, 4).toLowerCase();
-      return `[${displayName}](https://analyzer.nashme.sh/#/nodes/${se.gatewayId}) (${se.packet.rxSnr} / ${se.packet.rxRssi} dBm)`;
+      const line = `[${displayName}](https://analyzer.nashme.sh/#/nodes/${se.gatewayId}) (${se.packet.rxSnr} / ${se.packet.rxRssi} dBm)`;
+      return i === 0 ? `**${line}**` : line;
     });
 
     const observerValue = (() => {
