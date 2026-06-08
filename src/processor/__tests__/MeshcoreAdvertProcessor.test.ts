@@ -1,5 +1,6 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { MeshcoreAdvertProcessor } from '@/processor/MeshcoreAdvertProcessor';
+import { MeshcoreProcessor } from '@/processor/MeshcoreProcessor';
 import { PacketGroup, ServiceEnvelope, AdvertMeta } from '@/MeshPacketCache';
 
 const { mockChannelSend, mockNodeFindMany } = vi.hoisted(() => ({
@@ -55,6 +56,8 @@ describe('MeshcoreAdvertProcessor', () => {
   beforeEach(() => {
     vi.clearAllMocks();
     mockNodeFindMany.mockResolvedValue([]);
+    (MeshcoreProcessor as any).announcedNodes.clear();
+    (MeshcoreAdvertProcessor as any).pendingAnnouncements.clear();
     processor = new MeshcoreAdvertProcessor();
   });
 
