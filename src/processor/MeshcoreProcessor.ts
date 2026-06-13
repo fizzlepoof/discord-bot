@@ -164,6 +164,16 @@ export class MeshcoreProcessor extends Platform {
       authorOptions.iconURL = avatarUrl;
     }
 
+    const scopeLabels: Record<string, string> = {
+      flood: 'Flood',
+      region: 'Region',
+      direct: 'Direct',
+      'direct+region': 'Direct (Region)',
+    };
+    const scopeField = envelope.routeScope
+      ? [{ name: 'Scope', value: scopeLabels[envelope.routeScope] ?? envelope.routeScope, inline: true }]
+      : [];
+
     const embed = new EmbedBuilder()
       .setAuthor(authorOptions)
       .setDescription(messageText)
@@ -171,6 +181,7 @@ export class MeshcoreProcessor extends Platform {
         ...(ownerField ? [ownerField] : []),
         { name: 'Packet', value: `[${envelope.contentHash}](https://analyzer.nashme.sh/#/packets/${envelope.contentHash})`, inline: true },
         { name: 'Observer Count', value: `${uniqueObservers.length}`, inline: true },
+        ...scopeField,
         ...hopsField,
         ...pathField,
         ...observerFields,

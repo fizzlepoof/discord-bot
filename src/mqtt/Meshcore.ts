@@ -1,5 +1,5 @@
 import { MeshCoreDecoder } from '@michaelhart/meshcore-decoder';
-import { GroupTextPayload, AdvertPayload, PayloadType } from '@michaelhart/meshcore-decoder';
+import { GroupTextPayload, AdvertPayload, PayloadType, RouteType } from '@michaelhart/meshcore-decoder';
 import MeshPacketCache, { ServiceEnvelope as MeshServiceEnvelope } from '@/MeshPacketCache';
 import { Platform } from '@/mqtt/Platform';
 import meshDB from 'MeshDB';
@@ -68,6 +68,11 @@ export class Meshcore extends Platform {
       const contentHash = (payload.hash as string).toLowerCase();
       const hopCount = packet.pathLength;
       const senderName = sender ?? payload.origin;
+      const routeScope =
+        packet.routeType === RouteType.TransportFlood ? 'region' :
+        packet.routeType === RouteType.Flood ? 'flood' :
+        packet.routeType === RouteType.TransportDirect ? 'direct+region' :
+        'direct';
 
       logger.info(`[meshcore] [${channelName}] id=${contentHash} hops=${hopCount} observer=${payload.origin} observer_id=${payload.origin_id.toLowerCase()} from=${senderName}: ${messageText}`);
 
@@ -103,6 +108,7 @@ export class Meshcore extends Platform {
         contentHash: contentHash.toLowerCase(),
         pathHashes: packet.path ?? undefined,
         clientVersion: this.clientVersions.get(observerId),
+        routeScope,
       };
 
       this.addToCache(envelope, topic);
