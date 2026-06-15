@@ -21,6 +21,7 @@ export class MeshcoreAdvertProcessor {
           envelopes.map(se => se.pathHashes ?? []).reduce((best, p) => p.length > best.length ? p : best, [])
         ),
         envelopes[0].packet.rxTime,
+        envelopes[0].contentHash,
       );
       return;
     }
@@ -41,6 +42,7 @@ export class MeshcoreAdvertProcessor {
         meta.nodeName,
         resolvedPath,
         envelopes[0].packet.rxTime,
+        envelopes[0].contentHash,
       );
 
       // Prevent re-announcement if more observers arrive after this processing window

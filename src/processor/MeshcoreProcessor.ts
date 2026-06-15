@@ -164,6 +164,19 @@ export class MeshcoreProcessor extends Platform {
       authorOptions.iconURL = avatarUrl;
     }
 
+    const scopeValue = (() => {
+      switch (envelope.routeScope) {
+        case 'flood': return 'Flood';
+        case 'region': return 'Region';
+        case 'direct': return 'Direct';
+        case 'direct+region': return 'Direct (Region)';
+        default: return null;
+      }
+    })();
+    const scopeField = scopeValue
+      ? [{ name: 'Scope', value: scopeValue, inline: true }]
+      : [];
+
     const embed = new EmbedBuilder()
       .setAuthor(authorOptions)
       .setDescription(messageText)
@@ -171,6 +184,7 @@ export class MeshcoreProcessor extends Platform {
         ...(ownerField ? [ownerField] : []),
         { name: 'Packet', value: `[${envelope.contentHash}](https://analyzer.nashme.sh/#/packets/${envelope.contentHash})`, inline: true },
         { name: 'Observer Count', value: `${uniqueObservers.length}`, inline: true },
+        ...scopeField,
         ...hopsField,
         ...pathField,
         ...observerFields,
@@ -203,6 +217,7 @@ export class MeshcoreProcessor extends Platform {
     nodeName: string | null,
     resolvedPath: string[],
     timestamp: number,
+    contentHash?: string,
   ): EmbedBuilder {
     const displayName = nodeName ?? publicKey.slice(0, 8);
     return new EmbedBuilder()
@@ -211,6 +226,7 @@ export class MeshcoreProcessor extends Platform {
       .addFields(
         { name: 'Public Key', value: `\`${publicKey}\``, inline: true },
         { name: 'Analyzer', value: `[View Node](https://analyzer.nashme.sh/#/nodes/${publicKey})`, inline: true },
+        ...(contentHash ? [{ name: 'Packet', value: `[${contentHash}](https://analyzer.nashme.sh/#/packets/${contentHash})`, inline: true }] : []),
         ...(resolvedPath.length > 0 ? [{ name: 'Longest Observed Path', value: MeshcoreProcessor.formatPath(resolvedPath), inline: false }] : []),
       )
       .setTimestamp(new Date(timestamp * 1000))
@@ -223,11 +239,12 @@ export class MeshcoreProcessor extends Platform {
     nodeName: string | null,
     resolvedPath: string[],
     timestamp: number,
+    contentHash?: string,
   ): Promise<void> {
     if (MeshcoreProcessor.announcedNodes.has(publicKey)) return;
     MeshcoreProcessor.announcedNodes.add(publicKey);
 
-    const embed = MeshcoreProcessor.buildAdvertEmbed(publicKey, nodeName, resolvedPath, timestamp);
+    const embed = MeshcoreProcessor.buildAdvertEmbed(publicKey, nodeName, resolvedPath, timestamp, contentHash);
     const displayName = nodeName ?? publicKey.slice(0, 8);
 
     for (const guildConfig of config.getGuilds()) {
@@ -253,8 +270,9 @@ export class MeshcoreProcessor extends Platform {
     nodeName: string | null,
     resolvedPath: string[],
     timestamp: number,
+    contentHash?: string,
   ): Promise<void> {
-    const embed = MeshcoreProcessor.buildAdvertEmbed(publicKey, nodeName, resolvedPath, timestamp);
+    const embed = MeshcoreProcessor.buildAdvertEmbed(publicKey, nodeName, resolvedPath, timestamp, contentHash);
 
     for (const guildConfig of config.getGuilds()) {
       const messageId = MeshcoreProcessor.advertMessageIds.get(`${publicKey}:${guildConfig.guildId}`);

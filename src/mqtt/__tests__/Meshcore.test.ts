@@ -30,6 +30,7 @@ vi.mock('Logger', () => ({
 vi.mock('@michaelhart/meshcore-decoder', () => ({
   MeshCoreDecoder: { decode: mockDecode, createKeyStore: mockCreateKeyStore },
   PayloadType: { GroupText: 5, Advert: 4 },
+  RouteType: { TransportFlood: 0, Flood: 1, Direct: 2, TransportDirect: 3 },
 }));
 
 function msg(payload: object): Buffer {

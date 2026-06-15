@@ -49,6 +49,7 @@ export interface ServiceEnvelope {
   packetType?: 'advert';
   advertMeta?: AdvertMeta;
   clientVersion?: string;
+  routeScope?: 'flood' | 'region' | 'direct' | 'direct+region';
 }
 
 /**
