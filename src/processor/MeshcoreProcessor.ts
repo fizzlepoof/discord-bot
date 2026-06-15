@@ -164,14 +164,17 @@ export class MeshcoreProcessor extends Platform {
       authorOptions.iconURL = avatarUrl;
     }
 
-    const scopeLabels: Record<string, string> = {
-      flood: 'Flood',
-      region: 'Region',
-      direct: 'Direct',
-      'direct+region': 'Direct (Region)',
-    };
-    const scopeField = envelope.routeScope
-      ? [{ name: 'Scope', value: scopeLabels[envelope.routeScope] ?? envelope.routeScope, inline: true }]
+    const scopeValue = (() => {
+      switch (envelope.routeScope) {
+        case 'flood': return 'Flood';
+        case 'region': return 'Region';
+        case 'direct': return 'Direct';
+        case 'direct+region': return 'Direct (Region)';
+        default: return null;
+      }
+    })();
+    const scopeField = scopeValue
+      ? [{ name: 'Scope', value: scopeValue, inline: true }]
       : [];
 
     const embed = new EmbedBuilder()
