@@ -146,14 +146,11 @@ export class MeshcoreProcessor extends Platform {
     const minHops = shortestPath.length;
     const maxHops = longestPath.length;
 
-    const hopsField = maxHops > 0
-      ? [{ name: 'Hops', value: minHops === maxHops ? `${minHops}` : `${minHops}–${maxHops}`, inline: true }]
-      : [];
-
     let pathField: { name: string; value: string; inline: boolean }[] = [];
     if (maxHops > 0) {
+      const hopsLabel = minHops === maxHops ? `${minHops}` : `${minHops}–${maxHops}`;
       const resolvedLongest = await MeshcoreProcessor.resolvePathHashes(longestPath);
-      pathField = [{ name: 'Longest Observed Path', value: MeshcoreProcessor.formatPath(resolvedLongest), inline: false }];
+      pathField = [{ name: `Longest Observed Path (${hopsLabel} hops)`, value: MeshcoreProcessor.formatPath(resolvedLongest), inline: false }];
     }
 
     const authorOptions: { name: string; url?: string; iconURL?: string } = {
@@ -184,7 +181,6 @@ export class MeshcoreProcessor extends Platform {
         ...(ownerField ? [ownerField] : []),
         { name: 'Packet', value: `[${envelope.contentHash}](https://analyzer.nashme.sh/#/packets/${envelope.contentHash})`, inline: true },
         ...scopeField,
-        ...hopsField,
         ...pathField,
         ...observerFields,
       )
