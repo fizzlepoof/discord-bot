@@ -123,10 +123,10 @@ export class MeshcoreProcessor extends Platform {
       const lines: string[] = [];
       for (let i = 0; i < observerLines.length; i++) {
         const remaining = observerLines.length - i;
-        const suffix = remaining > 0 ? `\nand ${remaining} other observer${remaining === 1 ? '' : 's'}` : '';
+        const suffix = remaining > 0 ? `\nand ${remaining} other observer${remaining === 1 ? '' : 's'} (${uniqueObservers.length} total)` : '';
         const candidate = [...lines, observerLines[i]].join('\n');
         if (candidate.length + suffix.length > 1024) {
-          return lines.join('\n') + `\nand ${remaining} other observer${remaining === 1 ? '' : 's'}`;
+          return lines.join('\n') + `\nand ${remaining} other observer${remaining === 1 ? '' : 's'} (${uniqueObservers.length} total)`;
         }
         lines.push(observerLines[i]);
       }
@@ -146,14 +146,11 @@ export class MeshcoreProcessor extends Platform {
     const minHops = shortestPath.length;
     const maxHops = longestPath.length;
 
-    const hopsField = maxHops > 0
-      ? [{ name: 'Hops', value: minHops === maxHops ? `${minHops}` : `${minHops}–${maxHops}`, inline: true }]
-      : [];
-
     let pathField: { name: string; value: string; inline: boolean }[] = [];
     if (maxHops > 0) {
+      const hopsLabel = minHops === maxHops ? `${minHops}` : `${minHops}–${maxHops}`;
       const resolvedLongest = await MeshcoreProcessor.resolvePathHashes(longestPath);
-      pathField = [{ name: 'Longest Observed Path', value: MeshcoreProcessor.formatPath(resolvedLongest), inline: false }];
+      pathField = [{ name: `Longest Observed Path (${hopsLabel} hops)`, value: MeshcoreProcessor.formatPath(resolvedLongest), inline: false }];
     }
 
     const authorOptions: { name: string; url?: string; iconURL?: string } = {
@@ -164,7 +161,7 @@ export class MeshcoreProcessor extends Platform {
       authorOptions.iconURL = avatarUrl;
     }
 
-    const scopeValue = (() => {
+    const scopeLabel = (() => {
       switch (envelope.routeScope) {
         case 'flood': return 'Flood';
         case 'region': return 'Region';
@@ -173,19 +170,13 @@ export class MeshcoreProcessor extends Platform {
         default: return null;
       }
     })();
-    const scopeField = scopeValue
-      ? [{ name: 'Scope', value: scopeValue, inline: true }]
-      : [];
 
     const embed = new EmbedBuilder()
       .setAuthor(authorOptions)
       .setDescription(messageText)
       .addFields(
         ...(ownerField ? [ownerField] : []),
-        { name: 'Packet', value: `[${envelope.contentHash}](https://analyzer.nashme.sh/#/packets/${envelope.contentHash})`, inline: true },
-        { name: 'Observer Count', value: `${uniqueObservers.length}`, inline: true },
-        ...scopeField,
-        ...hopsField,
+        { name: scopeLabel ? `${scopeLabel} Packet` : 'Packet', value: `[${envelope.contentHash}](https://analyzer.nashme.sh/#/packets/${envelope.contentHash})`, inline: true },
         ...pathField,
         ...observerFields,
       )
@@ -227,7 +218,7 @@ export class MeshcoreProcessor extends Platform {
         { name: 'Public Key', value: `\`${publicKey}\``, inline: true },
         { name: 'Analyzer', value: `[View Node](https://analyzer.nashme.sh/#/nodes/${publicKey})`, inline: true },
         ...(contentHash ? [{ name: 'Packet', value: `[${contentHash}](https://analyzer.nashme.sh/#/packets/${contentHash})`, inline: true }] : []),
-        ...(resolvedPath.length > 0 ? [{ name: 'Longest Observed Path', value: MeshcoreProcessor.formatPath(resolvedPath), inline: false }] : []),
+        ...(resolvedPath.length > 0 ? [{ name: `Longest Observed Path (${resolvedPath.length} hops)`, value: MeshcoreProcessor.formatPath(resolvedPath), inline: false }] : []),
       )
       .setTimestamp(new Date(timestamp * 1000))
       .setColor(0x00b0f4);
@@ -327,14 +318,14 @@ export class MeshcoreProcessor extends Platform {
   }
 
   static async resolvePathHashes(hashes: string[]): Promise<string[]> {
-    return Promise.all(hashes.map(async (hash) => {
-      const matches = await meshDB.client.node.findMany({
-        where: { hexId: { startsWith: hash }, platform: 'meshcore' },
-      });
-      if (matches.length === 1 && matches[0].longName) {
-        return matches[0].longName;
-      }
-      return hash;
-    }));
+    if (hashes.length === 0) return [];
+    const nodes = await meshDB.client.node.findMany({
+      where: { OR: hashes.map(hash => ({ hexId: { startsWith: hash.toLowerCase() }, platform: 'meshcore' })) },
+    });
+    return hashes.map(hash => {
+      const lc = hash.toLowerCase();
+      const matches = nodes.filter(n => n.hexId.startsWith(lc));
+      return matches.length === 1 && matches[0].longName ? matches[0].longName : hash;
+    });
   }
 }
