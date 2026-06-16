@@ -161,7 +161,7 @@ export class MeshcoreProcessor extends Platform {
       authorOptions.iconURL = avatarUrl;
     }
 
-    const scopeValue = (() => {
+    const scopeLabel = (() => {
       switch (envelope.routeScope) {
         case 'flood': return 'Flood';
         case 'region': return 'Region';
@@ -170,17 +170,13 @@ export class MeshcoreProcessor extends Platform {
         default: return null;
       }
     })();
-    const scopeField = scopeValue
-      ? [{ name: 'Scope', value: scopeValue, inline: true }]
-      : [];
 
     const embed = new EmbedBuilder()
       .setAuthor(authorOptions)
       .setDescription(messageText)
       .addFields(
         ...(ownerField ? [ownerField] : []),
-        { name: 'Packet', value: `[${envelope.contentHash}](https://analyzer.nashme.sh/#/packets/${envelope.contentHash})`, inline: true },
-        ...scopeField,
+        { name: scopeLabel ? `${scopeLabel} Packet` : 'Packet', value: `[${envelope.contentHash}](https://analyzer.nashme.sh/#/packets/${envelope.contentHash})`, inline: true },
         ...pathField,
         ...observerFields,
       )
