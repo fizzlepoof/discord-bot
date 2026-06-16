@@ -123,10 +123,10 @@ export class MeshcoreProcessor extends Platform {
       const lines: string[] = [];
       for (let i = 0; i < observerLines.length; i++) {
         const remaining = observerLines.length - i;
-        const suffix = remaining > 0 ? `\nand ${remaining} other observer${remaining === 1 ? '' : 's'}` : '';
+        const suffix = remaining > 0 ? `\nand ${remaining} other observer${remaining === 1 ? '' : 's'} (${uniqueObservers.length} total)` : '';
         const candidate = [...lines, observerLines[i]].join('\n');
         if (candidate.length + suffix.length > 1024) {
-          return lines.join('\n') + `\nand ${remaining} other observer${remaining === 1 ? '' : 's'}`;
+          return lines.join('\n') + `\nand ${remaining} other observer${remaining === 1 ? '' : 's'} (${uniqueObservers.length} total)`;
         }
         lines.push(observerLines[i]);
       }
@@ -183,7 +183,6 @@ export class MeshcoreProcessor extends Platform {
       .addFields(
         ...(ownerField ? [ownerField] : []),
         { name: 'Packet', value: `[${envelope.contentHash}](https://analyzer.nashme.sh/#/packets/${envelope.contentHash})`, inline: true },
-        { name: 'Observer Count', value: `${uniqueObservers.length}`, inline: true },
         ...scopeField,
         ...hopsField,
         ...pathField,

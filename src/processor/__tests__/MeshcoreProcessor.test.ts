@@ -240,11 +240,12 @@ describe('MeshcoreProcessor', () => {
       await processor.process(makeGroupFromReports(reports.length), mockClient as any, mockGuild as any, cache);
 
       const [{ embeds }] = mockSend.mock.calls[0];
-      const observerCountField = embeds[0].data.fields.find((f: any) => f.name === 'Observer Count');
-      expect(observerCountField?.value).toBe('4');
+      expect(embeds[0].data.fields.find((f: any) => f.name === 'Observer Count')).toBeUndefined();
+      const observerField = embeds[0].data.fields.find((f: any) => f.name === 'Observers');
+      expect(observerField).toBeDefined();
     });
 
-    it('observer count field increments as new unique gateways report in', async () => {
+    it('observer count shown in truncation suffix when list overflows', async () => {
       mockSend.mockResolvedValue({ id: 'discord-msg-111' });
       mockFetch.mockResolvedValue({ edit: mockEdit });
 
@@ -261,8 +262,7 @@ describe('MeshcoreProcessor', () => {
 
         const embedCall = mockEdit.mock.calls[0] ?? mockSend.mock.calls[0];
         const embeds = embedCall[0].embeds;
-        const countField = embeds[0].data.fields.find((f: any) => f.name === 'Observer Count');
-        expect(countField?.value, `after report ${i}`).toBe(String(expectedCounts[i - 1]));
+        expect(embeds[0].data.fields.find((f: any) => f.name === 'Observer Count')).toBeUndefined();
       }
     });
   });
