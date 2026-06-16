@@ -71,7 +71,7 @@ describe('MeshcoreAdvertProcessor', () => {
     expect(mockChannelSend).toHaveBeenCalledOnce();
     const embed = mockChannelSend.mock.calls[0][0].embeds[0];
     const fields: { name: string }[] = embed.data.fields ?? [];
-    expect(fields.find(f => f.name === 'Longest Observed Path')).toBeUndefined();
+    expect(fields.find(f => f.name?.startsWith('Longest Observed Path'))).toBeUndefined();
   });
 
   it('announces new node and includes resolved path field', async () => {
@@ -85,7 +85,7 @@ describe('MeshcoreAdvertProcessor', () => {
 
     expect(mockChannelSend).toHaveBeenCalledOnce();
     const embed = mockChannelSend.mock.calls[0][0].embeds[0];
-    const pathField = (embed.data.fields ?? []).find((f: { name: string }) => f.name === 'Longest Observed Path');
+    const pathField = (embed.data.fields ?? []).find((f: { name: string }) => f.name?.startsWith('Longest Observed Path'));
     expect(pathField).toBeDefined();
     expect(pathField.value).toContain('Relay Node');
   });
@@ -102,7 +102,7 @@ describe('MeshcoreAdvertProcessor', () => {
     expect(mockChannelSend).toHaveBeenCalledOnce();
     // resolvePathHashes returns hashes as-is when no DB match; 3-hop path has 3 elements
     const embed = mockChannelSend.mock.calls[0][0].embeds[0];
-    const pathField = (embed.data.fields ?? []).find((f: { name: string }) => f.name === 'Longest Observed Path');
+    const pathField = (embed.data.fields ?? []).find((f: { name: string }) => f.name?.startsWith('Longest Observed Path'));
     expect(pathField.value).toContain('aa');
     expect(pathField.value).toContain('cc');
   });

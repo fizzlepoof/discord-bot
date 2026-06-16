@@ -222,7 +222,7 @@ export class MeshcoreProcessor extends Platform {
         { name: 'Public Key', value: `\`${publicKey}\``, inline: true },
         { name: 'Analyzer', value: `[View Node](https://analyzer.nashme.sh/#/nodes/${publicKey})`, inline: true },
         ...(contentHash ? [{ name: 'Packet', value: `[${contentHash}](https://analyzer.nashme.sh/#/packets/${contentHash})`, inline: true }] : []),
-        ...(resolvedPath.length > 0 ? [{ name: 'Longest Observed Path', value: MeshcoreProcessor.formatPath(resolvedPath), inline: false }] : []),
+        ...(resolvedPath.length > 0 ? [{ name: `Longest Observed Path (${resolvedPath.length} hops)`, value: MeshcoreProcessor.formatPath(resolvedPath), inline: false }] : []),
       )
       .setTimestamp(new Date(timestamp * 1000))
       .setColor(0x00b0f4);
@@ -322,14 +322,14 @@ export class MeshcoreProcessor extends Platform {
   }
 
   static async resolvePathHashes(hashes: string[]): Promise<string[]> {
-    return Promise.all(hashes.map(async (hash) => {
-      const matches = await meshDB.client.node.findMany({
-        where: { hexId: { startsWith: hash }, platform: 'meshcore' },
-      });
-      if (matches.length === 1 && matches[0].longName) {
-        return matches[0].longName;
-      }
-      return hash;
-    }));
+    if (hashes.length === 0) return [];
+    const nodes = await meshDB.client.node.findMany({
+      where: { OR: hashes.map(hash => ({ hexId: { startsWith: hash.toLowerCase() }, platform: 'meshcore' })) },
+    });
+    return hashes.map(hash => {
+      const lc = hash.toLowerCase();
+      const matches = nodes.filter(n => n.hexId.startsWith(lc));
+      return matches.length === 1 && matches[0].longName ? matches[0].longName : hash;
+    });
   }
 }
