@@ -48,6 +48,7 @@ export interface MeshcoreConfigInterface {
     rawLogging?: boolean;
     bannedGateways?: string[];
     bannedFirmwarePrefixes?: string[];
+    regions?: string[]; // candidate region names for transport-code scope matching (e.g. "#belgium")
 }
 
 export interface RedisConfigInterface {

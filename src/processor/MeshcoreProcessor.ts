@@ -162,11 +162,12 @@ export class MeshcoreProcessor extends Platform {
     }
 
     const scopeLabel = (() => {
+      const regionSuffix = envelope.region ? ` ${envelope.region}` : '';
       switch (envelope.routeScope) {
         case 'flood': return 'Flood';
-        case 'region': return 'Region';
+        case 'region': return `Region${regionSuffix}`;
         case 'direct': return 'Direct';
-        case 'direct+region': return 'Direct (Region)';
+        case 'direct+region': return `Direct (Region${regionSuffix})`;
         default: return null;
       }
     })();

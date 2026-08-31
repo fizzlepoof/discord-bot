@@ -9,6 +9,7 @@ import logger from '@/Logger';
 import { MeshcoreProcessor } from '@/processor/MeshcoreProcessor';
 import { Client } from 'discord.js';
 import { PAYLOAD_TYPE_ADVERT, PAYLOAD_TYPE_GRP_TXT } from '@/mqtt/meshcore/PacketTypes';
+import { matchRegion } from '@/mqtt/meshcore/RegionMatcher';
 
 export class Meshcore extends Platform {
   private readonly clientVersions = new Map<string, string>();
@@ -74,6 +75,11 @@ export class Meshcore extends Platform {
         packet.routeType === RouteType.TransportDirect ? 'direct+region' :
         'direct';
 
+      const isTransportScoped = packet.routeType === RouteType.TransportFlood || packet.routeType === RouteType.TransportDirect;
+      const region = isTransportScoped && packet.transportCodes
+        ? matchRegion(config.content.meshcore?.regions ?? [], packet.payloadType, packet.payload.raw, packet.transportCodes[0])
+        : undefined;
+
       logger.info(`[meshcore] [${channelName}] id=${contentHash} hops=${hopCount} observer=${payload.origin} observer_id=${payload.origin_id.toLowerCase()} from=${senderName}: ${messageText}`);
 
       const packetId = parseInt(contentHash.slice(0, 8), 16);
@@ -109,6 +115,7 @@ export class Meshcore extends Platform {
         pathHashes: packet.path ?? undefined,
         clientVersion: this.clientVersions.get(observerId),
         routeScope,
+        region,
       };
 
       this.addToCache(envelope, topic);

@@ -109,6 +109,22 @@ describe('MeshcoreProcessor', () => {
     expect(embeds).toHaveLength(1);
   });
 
+  it('includes resolved region name in the packet field label for region-scoped packets', async () => {
+    await processor.process(makeGroup([makeEnvelope({ routeScope: 'region', region: '#eu' })]), mockClient as any, mockGuild as any, cache);
+
+    const [{ embeds }] = mockSend.mock.calls[0];
+    const packetField = embeds[0].data.fields.find((f: any) => f.name.includes('Packet'));
+    expect(packetField.name).toBe('Region #eu Packet');
+  });
+
+  it('omits region suffix when a region-scoped packet matches no configured region', async () => {
+    await processor.process(makeGroup([makeEnvelope({ routeScope: 'region' })]), mockClient as any, mockGuild as any, cache);
+
+    const [{ embeds }] = mockSend.mock.calls[0];
+    const packetField = embeds[0].data.fields.find((f: any) => f.name.includes('Packet'));
+    expect(packetField.name).toBe('Region Packet');
+  });
+
   it('stores Discord message ID in cache after send', async () => {
     await processor.process(makeGroup(), mockClient as any, mockGuild as any, cache);
 

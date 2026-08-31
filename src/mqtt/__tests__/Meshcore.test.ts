@@ -1,13 +1,15 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { Meshcore } from '@/mqtt/Meshcore';
 import MeshPacketCache from '@/MeshPacketCache';
+import config from 'Config';
 
-const { mockUpsert, mockFindFirst, mockCreate, mockDecode, mockCreateKeyStore } = vi.hoisted(() => ({
+const { mockUpsert, mockFindFirst, mockCreate, mockDecode, mockCreateKeyStore, mockTransportCodeMatchesRegion } = vi.hoisted(() => ({
   mockUpsert: vi.fn(),
   mockFindFirst: vi.fn(),
   mockCreate: vi.fn(),
   mockDecode: vi.fn(),
   mockCreateKeyStore: vi.fn().mockReturnValue({}),
+  mockTransportCodeMatchesRegion: vi.fn().mockReturnValue(false),
 }));
 
 vi.mock('MeshDB', () => ({
@@ -31,6 +33,7 @@ vi.mock('@michaelhart/meshcore-decoder', () => ({
   MeshCoreDecoder: { decode: mockDecode, createKeyStore: mockCreateKeyStore },
   PayloadType: { GroupText: 5, Advert: 4 },
   RouteType: { TransportFlood: 0, Flood: 1, Direct: 2, TransportDirect: 3 },
+  transportCodeMatchesRegion: mockTransportCodeMatchesRegion,
 }));
 
 function msg(payload: object): Buffer {
@@ -57,6 +60,8 @@ describe('Meshcore', () => {
   beforeEach(() => {
     vi.clearAllMocks();
     mockUpsert.mockResolvedValue({});
+    mockTransportCodeMatchesRegion.mockReturnValue(false);
+    delete (config.content.meshcore as any).regions;
     packetCache = new MeshPacketCache();
     meshcore = new Meshcore(packetCache);
   });
@@ -204,6 +209,63 @@ describe('Meshcore', () => {
       await meshcore.handle('meshcore/test', msg(GRP_TXT));
 
       expect(spy).not.toHaveBeenCalled();
+    });
+  });
+
+  describe('Region scope', () => {
+    const mockTransportGrpTxt = (routeType: number) => mockDecode.mockReturnValue({
+      messageHash: 'abcd1234',
+      routeType,
+      payloadType: 5,
+      transportCodes: [0x1afa, 0],
+      pathLength: 1,
+      path: ['aa11bb22'],
+      payload: {
+        raw: 'aabbccdd',
+        decoded: {
+          channelHash: 'ff',
+          decrypted: { timestamp: 1700000000, sender: 'TestNode', message: 'Hello world', flags: 0 },
+        },
+      },
+    });
+
+    it('resolves envelope.region when a configured region matches the transport code', async () => {
+      config.content.meshcore.regions = ['#belgium', '#eu'];
+      mockTransportCodeMatchesRegion.mockImplementation((name: string) => name === '#eu');
+      mockTransportGrpTxt(0); // TransportFlood
+
+      const spy = vi.spyOn(packetCache, 'add');
+      await meshcore.handle('meshcore/test', msg(GRP_TXT));
+
+      const [envelope] = spy.mock.calls[0];
+      expect(envelope.routeScope).toBe('region');
+      expect(envelope.region).toBe('#eu');
+    });
+
+    it('leaves envelope.region undefined when no configured region matches', async () => {
+      config.content.meshcore.regions = ['#belgium', '#eu'];
+      mockTransportCodeMatchesRegion.mockReturnValue(false);
+      mockTransportGrpTxt(3); // TransportDirect
+
+      const spy = vi.spyOn(packetCache, 'add');
+      await meshcore.handle('meshcore/test', msg(GRP_TXT));
+
+      const [envelope] = spy.mock.calls[0];
+      expect(envelope.routeScope).toBe('direct+region');
+      expect(envelope.region).toBeUndefined();
+    });
+
+    it('does not attempt region matching for non-transport routes', async () => {
+      config.content.meshcore.regions = ['#belgium', '#eu'];
+      mockTransportGrpTxt(1); // Flood
+
+      const spy = vi.spyOn(packetCache, 'add');
+      await meshcore.handle('meshcore/test', msg(GRP_TXT));
+
+      const [envelope] = spy.mock.calls[0];
+      expect(envelope.routeScope).toBe('flood');
+      expect(envelope.region).toBeUndefined();
+      expect(mockTransportCodeMatchesRegion).not.toHaveBeenCalled();
     });
   });
 
