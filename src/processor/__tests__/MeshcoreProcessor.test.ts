@@ -1,4 +1,5 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
+import { Colors } from 'discord.js';
 import { MeshcoreProcessor } from '@/processor/MeshcoreProcessor';
 import FifoCache from '@/FifoCache';
 import type { ServiceEnvelope, PacketGroup } from '@/MeshPacketCache';
@@ -107,6 +108,36 @@ describe('MeshcoreProcessor', () => {
     expect(mockSend).toHaveBeenCalledOnce();
     const [{ embeds }] = mockSend.mock.calls[0];
     expect(embeds).toHaveLength(1);
+  });
+
+  it('includes resolved region name in the packet field label for region-scoped packets', async () => {
+    await processor.process(makeGroup([makeEnvelope({ routeScope: 'region', region: '#eu' })]), mockClient as any, mockGuild as any, cache);
+
+    const [{ embeds }] = mockSend.mock.calls[0];
+    const packetField = embeds[0].data.fields.find((f: any) => f.name.includes('Packet'));
+    expect(packetField.name).toBe('`#eu` Region Packet');
+  });
+
+  it('omits region suffix when a region-scoped packet matches no configured region', async () => {
+    await processor.process(makeGroup([makeEnvelope({ routeScope: 'region' })]), mockClient as any, mockGuild as any, cache);
+
+    const [{ embeds }] = mockSend.mock.calls[0];
+    const packetField = embeds[0].data.fields.find((f: any) => f.name.includes('Packet'));
+    expect(packetField.name).toBe('Region Packet');
+  });
+
+  it('uses a distinct embed color for transport-scoped packets', async () => {
+    await processor.process(makeGroup([makeEnvelope({ routeScope: 'direct+region', region: '#eu' })]), mockClient as any, mockGuild as any, cache);
+
+    const [{ embeds }] = mockSend.mock.calls[0];
+    expect(embeds[0].data.color).toBe(Colors.Gold);
+  });
+
+  it('leaves the default embed color for non-transport-scoped packets', async () => {
+    await processor.process(makeGroup([makeEnvelope({ routeScope: 'flood' })]), mockClient as any, mockGuild as any, cache);
+
+    const [{ embeds }] = mockSend.mock.calls[0];
+    expect(embeds[0].data.color).toBeUndefined();
   });
 
   it('stores Discord message ID in cache after send', async () => {

@@ -50,6 +50,7 @@ export interface ServiceEnvelope {
   advertMeta?: AdvertMeta;
   clientVersion?: string;
   routeScope?: 'flood' | 'region' | 'direct' | 'direct+region';
+  region?: string; // resolved region name for transport-scoped packets, when it matches a configured region
 }
 
 /**

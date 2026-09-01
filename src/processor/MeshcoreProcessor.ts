@@ -2,7 +2,7 @@ import meshDB from 'MeshDB';
 import meshRedis from '@/MeshRedis';
 import logger from '@/Logger';
 import { PacketGroup } from '@/MeshPacketCache';
-import { Client, Guild, EmbedBuilder, GuildMember, User as DiscordUser, userMention } from 'discord.js';
+import { Client, Guild, EmbedBuilder, GuildMember, User as DiscordUser, userMention, Colors } from 'discord.js';
 import config from 'Config';
 import { fetchDiscordChannel } from 'DiscordUtils';
 import { Platform } from '@/processor/Platform';
@@ -162,14 +162,17 @@ export class MeshcoreProcessor extends Platform {
     }
 
     const scopeLabel = (() => {
+      const regionPrefix = envelope.region ? `\`${envelope.region}\` ` : '';
       switch (envelope.routeScope) {
         case 'flood': return 'Flood';
-        case 'region': return 'Region';
+        case 'region': return `${regionPrefix}Region`;
         case 'direct': return 'Direct';
-        case 'direct+region': return 'Direct (Region)';
+        case 'direct+region': return `Direct (${regionPrefix}Region)`;
         default: return null;
       }
     })();
+
+    const isTransportScoped = envelope.routeScope === 'region' || envelope.routeScope === 'direct+region';
 
     const embed = new EmbedBuilder()
       .setAuthor(authorOptions)
@@ -182,6 +185,10 @@ export class MeshcoreProcessor extends Platform {
       )
       .setTimestamp(new Date(packet.rxTime * 1000))
       .setFooter({ text: `#${channelId}` });
+
+    if (isTransportScoped) {
+      embed.setColor(Colors.Gold);
+    }
 
     if (mapImageUrl) {
       embed.setImage(mapImageUrl);
