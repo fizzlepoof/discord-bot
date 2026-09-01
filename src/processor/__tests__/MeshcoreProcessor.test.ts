@@ -130,7 +130,7 @@ describe('MeshcoreProcessor', () => {
     await processor.process(makeGroup([makeEnvelope({ routeScope: 'direct+region', region: '#eu' })]), mockClient as any, mockGuild as any, cache);
 
     const [{ embeds }] = mockSend.mock.calls[0];
-    expect(embeds[0].data.color).toBe(Colors.Purple);
+    expect(embeds[0].data.color).toBe(Colors.Gold);
   });
 
   it('leaves the default embed color for non-transport-scoped packets', async () => {

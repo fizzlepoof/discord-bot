@@ -3,13 +3,18 @@ import { Meshcore } from '@/mqtt/Meshcore';
 import MeshPacketCache from '@/MeshPacketCache';
 import config from 'Config';
 
-const { mockUpsert, mockFindFirst, mockCreate, mockDecode, mockCreateKeyStore, mockTransportCodeMatchesRegion } = vi.hoisted(() => ({
+const {
+  mockUpsert, mockFindFirst, mockCreate, mockDecode, mockCreateKeyStore, mockTransportCodeMatchesRegion,
+  mockIsInitialized, mockGetHashRegions,
+} = vi.hoisted(() => ({
   mockUpsert: vi.fn(),
   mockFindFirst: vi.fn(),
   mockCreate: vi.fn(),
   mockDecode: vi.fn(),
   mockCreateKeyStore: vi.fn().mockReturnValue({}),
   mockTransportCodeMatchesRegion: vi.fn().mockReturnValue(false),
+  mockIsInitialized: vi.fn().mockReturnValue(false),
+  mockGetHashRegions: vi.fn().mockResolvedValue([]),
 }));
 
 vi.mock('MeshDB', () => ({
@@ -27,6 +32,10 @@ vi.mock('Config', () => ({
 
 vi.mock('Logger', () => ({
   default: { info: vi.fn(), error: vi.fn(), warn: vi.fn() },
+}));
+
+vi.mock('@/CoreScope', () => ({
+  default: { isInitialized: mockIsInitialized, getHashRegions: mockGetHashRegions },
 }));
 
 vi.mock('@michaelhart/meshcore-decoder', () => ({
@@ -61,6 +70,8 @@ describe('Meshcore', () => {
     vi.clearAllMocks();
     mockUpsert.mockResolvedValue({});
     mockTransportCodeMatchesRegion.mockReturnValue(false);
+    mockIsInitialized.mockReturnValue(false);
+    mockGetHashRegions.mockResolvedValue([]);
     delete (config.content.meshcore as any).regions;
     packetCache = new MeshPacketCache();
     meshcore = new Meshcore(packetCache);
@@ -266,6 +277,36 @@ describe('Meshcore', () => {
       expect(envelope.routeScope).toBe('flood');
       expect(envelope.region).toBeUndefined();
       expect(mockTransportCodeMatchesRegion).not.toHaveBeenCalled();
+    });
+
+    it('prefers CoreScope hashRegions over the static config list when CoreScope is initialized', async () => {
+      config.content.meshcore.regions = ['#static-only'];
+      mockIsInitialized.mockReturnValue(true);
+      mockGetHashRegions.mockResolvedValue(['#from-corescope']);
+      mockTransportCodeMatchesRegion.mockImplementation((name: string) => name === '#from-corescope');
+      mockTransportGrpTxt(0); // TransportFlood
+
+      const spy = vi.spyOn(packetCache, 'add');
+      await meshcore.handle('meshcore/test', msg(GRP_TXT));
+
+      const [envelope] = spy.mock.calls[0];
+      expect(mockGetHashRegions).toHaveBeenCalledOnce();
+      expect(envelope.region).toBe('#from-corescope');
+      expect(mockTransportCodeMatchesRegion).not.toHaveBeenCalledWith('#static-only', expect.anything(), expect.anything(), expect.anything());
+    });
+
+    it('falls back to the static config list when CoreScope is not initialized', async () => {
+      config.content.meshcore.regions = ['#static-only'];
+      mockIsInitialized.mockReturnValue(false);
+      mockTransportCodeMatchesRegion.mockImplementation((name: string) => name === '#static-only');
+      mockTransportGrpTxt(0); // TransportFlood
+
+      const spy = vi.spyOn(packetCache, 'add');
+      await meshcore.handle('meshcore/test', msg(GRP_TXT));
+
+      const [envelope] = spy.mock.calls[0];
+      expect(mockGetHashRegions).not.toHaveBeenCalled();
+      expect(envelope.region).toBe('#static-only');
     });
   });
 

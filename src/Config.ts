@@ -10,7 +10,13 @@ export interface ConfigInterface {
     meshcore: MeshcoreConfigInterface;
     redis: RedisConfigInterface;
     db: DBConfigInterface;
+    corescope?: CoreScopeConfigInterface;
     announceStatus?: boolean;
+}
+
+export interface CoreScopeConfigInterface {
+    baseUrl: string; // e.g. "http://localhost:8080" for a local instance, or a public URL
+    hashRegionsTtlSeconds?: number; // how long to cache GET /api/config/hash-regions before re-pulling (default 60)
 }
 
 export interface DBConfigInterface {

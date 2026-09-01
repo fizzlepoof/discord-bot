@@ -23,6 +23,7 @@ import MeshPacketCache, {
 } from "./src/MeshPacketCache";
 import meshRedis from "./src/MeshRedis";
 import meshDB from "./src/MeshDB";
+import coreScope from "./src/CoreScope";
 import config from "./src/Config";
 import logger, { CommandLogEntry } from "./src/Logger";
 import { CommandMessageType, CommandType, commands, messageCommands } from "./src/Commands";
@@ -79,6 +80,10 @@ const client: Client = new Client({
 await config.init();
 await meshRedis.init(config.content?.redis.dsn);
 await meshDB.init();
+
+if (config.content?.corescope?.baseUrl) {
+  coreScope.init(config.content.corescope.baseUrl, config.content.corescope.hashRegionsTtlSeconds);
+}
 
 const linkTypeRows = await meshDB.client.linkType.findMany({
   select: { name: true },

@@ -10,6 +10,7 @@ import { MeshcoreProcessor } from '@/processor/MeshcoreProcessor';
 import { Client } from 'discord.js';
 import { PAYLOAD_TYPE_ADVERT, PAYLOAD_TYPE_GRP_TXT } from '@/mqtt/meshcore/PacketTypes';
 import { matchRegion } from '@/mqtt/meshcore/RegionMatcher';
+import coreScope from '@/CoreScope';
 
 export class Meshcore extends Platform {
   private readonly clientVersions = new Map<string, string>();
@@ -77,7 +78,7 @@ export class Meshcore extends Platform {
 
       const isTransportScoped = packet.routeType === RouteType.TransportFlood || packet.routeType === RouteType.TransportDirect;
       const region = isTransportScoped && packet.transportCodes
-        ? matchRegion(config.content.meshcore?.regions ?? [], packet.payloadType, packet.payload.raw, packet.transportCodes[0])
+        ? matchRegion(await this.getRegionCandidates(), packet.payloadType, packet.payload.raw, packet.transportCodes[0])
         : undefined;
 
       logger.info(`[meshcore] [${channelName}] id=${contentHash} hops=${hopCount} observer=${payload.origin} observer_id=${payload.origin_id.toLowerCase()} from=${senderName}: ${messageText}`);
@@ -131,6 +132,19 @@ export class Meshcore extends Platform {
       } catch {}
       logger.info(`[meshcore] no key matched channel 0x${channelHashHex} (origin=${payload.origin})`);
     }
+  }
+
+  /**
+   * Candidate region names for transport-code scope matching. Prefers
+   * CoreScope's hashRegions (cached with an adjustable TTL, see CoreScope.ts)
+   * when configured; falls back to the static meshcore.regions config list
+   * when CoreScope isn't set up.
+   */
+  private async getRegionCandidates(): Promise<string[]> {
+    if (!coreScope.isInitialized()) {
+      return config.content.meshcore?.regions ?? [];
+    }
+    return coreScope.getHashRegions();
   }
 
   private static parseAdvertName(payloadHex: string): string | null {

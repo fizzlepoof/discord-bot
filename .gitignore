@@ -136,6 +136,7 @@ dist
 
 /src/protobufs/
 config.json
+config.json.bak
 config.yml
 
 scripts/

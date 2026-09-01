@@ -187,7 +187,7 @@ export class MeshcoreProcessor extends Platform {
       .setFooter({ text: `#${channelId}` });
 
     if (isTransportScoped) {
-      embed.setColor(Colors.Purple);
+      embed.setColor(Colors.Gold);
     }
 
     if (mapImageUrl) {
